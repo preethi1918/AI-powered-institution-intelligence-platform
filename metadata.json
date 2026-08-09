@@ -1,0 +1,6 @@
+{
+  "name": "AI-Powered Institutional Intelligence Platform",
+  "description": "Centralized institutional intelligence platform for Indian HEIs managing activities, evidence, verification, accreditation, compliance, and AI insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

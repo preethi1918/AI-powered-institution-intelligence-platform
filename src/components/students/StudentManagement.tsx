@@ -1,0 +1,406 @@
+import React, { useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import { Student } from '../../types';
+import {
+  GraduationCap,
+  Search,
+  Filter,
+  Plus,
+  Edit2,
+  Trash2,
+  X,
+  FileText,
+  Award,
+  Check,
+  ChevronRight
+} from 'lucide-react';
+
+export const StudentManagement: React.FC = () => {
+  const { students, departments, programs, addStudent, updateStudent, deleteStudent } = useApp();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDepartment, setSelectedDepartment] = useState('ALL');
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+
+  // Form State
+  const [formData, setFormData] = useState({
+    name: '',
+    registerNumber: '',
+    departmentId: departments[0]?.id || '',
+    programId: programs[0]?.id || '',
+    academicYear: '3rd Year (2023-2027)',
+    email: '',
+    phone: '',
+    status: 'Active' as Student['status']
+  });
+
+  const filteredStudents = students.filter((s) => {
+    const matchesSearch =
+      s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.registerNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.email.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesDept = selectedDepartment === 'ALL' || s.departmentId === selectedDepartment;
+    return matchesSearch && matchesDept;
+  });
+
+  const handleOpenAdd = () => {
+    setEditingStudent(null);
+    setFormData({
+      name: '',
+      registerNumber: `1NIT23${Math.floor(100 + Math.random() * 900)}`,
+      departmentId: departments[0]?.id || '',
+      programId: programs[0]?.id || '',
+      academicYear: '3rd Year (2023-2027)',
+      email: '',
+      phone: '+91 98765 43210',
+      status: 'Active'
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (s: Student) => {
+    setEditingStudent(s);
+    setFormData({
+      name: s.name,
+      registerNumber: s.registerNumber,
+      departmentId: s.departmentId,
+      programId: s.programId,
+      academicYear: s.academicYear,
+      email: s.email,
+      phone: s.phone,
+      status: s.status
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const dept = departments.find((d) => d.id === formData.departmentId);
+    const prog = programs.find((p) => p.id === formData.programId);
+
+    if (editingStudent) {
+      updateStudent({
+        ...editingStudent,
+        ...formData,
+        departmentName: dept?.name || editingStudent.departmentName,
+        programName: prog?.name || editingStudent.programName
+      });
+    } else {
+      addStudent({
+        ...formData,
+        departmentName: dept?.name || 'Computer Science & Engineering',
+        programName: prog?.name || 'B.Tech CSE',
+        activityCount: 2,
+        achievementCount: 1,
+        avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80'
+      });
+    }
+    setIsModalOpen(false);
+  };
+
+  return (
+    <div className="space-y-5 pb-12">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#131826] p-5 rounded-xl border border-slate-800 shadow-sm">
+        <div>
+          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+            <GraduationCap className="w-5 h-5 text-sky-400" />
+            Student Records Management
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Centralized academic, activity, and achievement record database
+          </p>
+        </div>
+
+        <button
+          onClick={handleOpenAdd}
+          className="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-slate-950 font-bold text-xs rounded-lg shadow-sm flex items-center gap-2 transition-all self-start sm:self-auto"
+        >
+          <Plus className="w-4 h-4" /> Add Student Record
+        </button>
+      </div>
+
+      {/* Search & Filter Bar */}
+      <div className="bg-[#131826] p-3 rounded-xl border border-slate-800 flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Search by student name, register number, or email..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-[#0b0f19] text-slate-100 placeholder-slate-500 text-xs rounded-lg pl-10 pr-4 py-1.5 border border-slate-800 focus:border-sky-500 outline-none transition-all"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Filter className="w-4 h-4 text-slate-500" />
+          <select
+            value={selectedDepartment}
+            onChange={(e) => setSelectedDepartment(e.target.value)}
+            className="bg-[#0b0f19] text-slate-200 text-xs rounded-lg px-3 py-1.5 border border-slate-800 focus:border-sky-500 outline-none transition-all"
+          >
+            <option value="ALL">All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name} ({d.code})
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Table & Side Detail Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className={`${selectedStudent ? 'lg:col-span-7' : 'lg:col-span-12'} bg-[#131826] rounded-xl border border-slate-800 overflow-hidden`}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#0b0f19] border-b border-slate-800 text-slate-400 uppercase font-bold text-[10px]">
+                <tr>
+                  <th className="py-3 px-4">Student</th>
+                  <th className="py-3 px-4">Reg No</th>
+                  <th className="py-3 px-4">Department</th>
+                  <th className="py-3 px-4 text-center">Activities</th>
+                  <th className="py-3 px-4 text-center">Achievements</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {filteredStudents.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-slate-500">
+                      No student records found matching search.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredStudents.map((std) => (
+                    <tr
+                      key={std.id}
+                      onClick={() => setSelectedStudent(std)}
+                      className={`hover:bg-[#1c2438] cursor-pointer transition-colors ${
+                        selectedStudent?.id === std.id ? 'bg-[#1e2942] font-medium' : ''
+                      }`}
+                    >
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={std.avatar || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80'}
+                            alt={std.name}
+                            className="w-7 h-7 rounded-full object-cover border border-slate-700"
+                          />
+                          <div>
+                            <p className="font-bold text-slate-200">{std.name}</p>
+                            <p className="text-[10px] text-slate-500">{std.email}</p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-2.5 px-4 font-mono font-semibold text-sky-400">
+                        {std.registerNumber}
+                      </td>
+
+                      <td className="py-2.5 px-4">
+                        <span className="bg-[#0b0f19] text-slate-300 px-2 py-0.5 rounded font-mono text-[10px] border border-slate-800">
+                          {std.departmentName.split(' ')[0]}
+                        </span>
+                      </td>
+
+                      <td className="py-2.5 px-4 text-center">
+                        <span className="font-bold text-sky-300 bg-sky-950 px-2 py-0.5 rounded border border-sky-500/30">
+                          {std.activityCount}
+                        </span>
+                      </td>
+
+                      <td className="py-2.5 px-4 text-center">
+                        <span className="font-bold text-amber-300 bg-amber-950 px-2 py-0.5 rounded border border-amber-500/30">
+                          {std.achievementCount}
+                        </span>
+                      </td>
+
+                      <td className="py-2.5 px-4 text-right space-x-1" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          onClick={() => handleOpenEdit(std)}
+                          className="p-1.5 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800"
+                          title="Edit Student"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => deleteStudent(std.id)}
+                          className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800"
+                          title="Delete Student"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Selected Student Detail Side Panel */}
+        {selectedStudent && (
+          <div className="lg:col-span-5 bg-[#131826] p-5 rounded-xl border border-slate-800 space-y-5 relative animate-in fade-in slide-in-from-right-2">
+            <button
+              onClick={() => setSelectedStudent(null)}
+              className="p-1.5 text-slate-400 hover:text-slate-200 rounded-lg hover:bg-slate-800 absolute top-4 right-4"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center gap-4 border-b border-slate-800 pb-4">
+              <img
+                src={selectedStudent.avatar}
+                alt={selectedStudent.name}
+                className="w-12 h-12 rounded-xl object-cover ring-1 ring-sky-500/40"
+              />
+              <div>
+                <h3 className="font-bold text-sm text-white">{selectedStudent.name}</h3>
+                <p className="text-xs text-sky-400 font-mono font-semibold">{selectedStudent.registerNumber}</p>
+                <p className="text-[11px] text-slate-400">{selectedStudent.academicYear}</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="bg-[#0b0f19] p-3 rounded-lg border border-slate-800 space-y-1">
+                <span className="text-slate-500 text-[10px] block">Program & Department</span>
+                <p className="font-semibold text-slate-200">{selectedStudent.programName}</p>
+                <p className="text-slate-400">{selectedStudent.departmentName}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-sky-950/40 p-3 rounded-lg border border-sky-500/20">
+                  <span className="text-sky-400 text-[10px] font-bold uppercase block">Activities</span>
+                  <span className="text-lg font-mono font-extrabold text-sky-200">{selectedStudent.activityCount}</span>
+                </div>
+                <div className="bg-amber-950/40 p-3 rounded-lg border border-amber-500/20">
+                  <span className="text-amber-400 text-[10px] font-bold uppercase block">Achievements</span>
+                  <span className="text-lg font-mono font-extrabold text-amber-200">{selectedStudent.achievementCount}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
+              <span className="text-slate-400">Institutional Status</span>
+              <span className="bg-emerald-950 text-emerald-400 font-bold px-2 py-0.5 rounded border border-emerald-500/30">
+                {selectedStudent.status}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Add / Edit Student Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#131826] rounded-xl shadow-2xl border border-slate-800 w-full max-w-lg p-6 relative">
+            <button
+              onClick={() => setIsModalOpen(false)}
+              className="p-1.5 text-slate-400 hover:text-slate-200 rounded-lg hover:bg-slate-800 absolute top-4 right-4"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-base font-bold text-white mb-1">
+              {editingStudent ? 'Edit Student Record' : 'Add New Student Record'}
+            </h3>
+            <p className="text-xs text-slate-400 mb-4">
+              Enter official academic registry details.
+            </p>
+
+            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-300 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
+                  placeholder="e.g. Aarav Ravichandran"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-300 mb-1">Register Number</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.registerNumber}
+                  onChange={(e) => setFormData({ ...formData, registerNumber: e.target.value })}
+                  className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none font-mono"
+                  placeholder="1NIT22CS001"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-300 mb-1">Department</label>
+                  <select
+                    value={formData.departmentId}
+                    onChange={(e) => setFormData({ ...formData, departmentId: e.target.value })}
+                    className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
+                  >
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-300 mb-1">Program</label>
+                  <select
+                    value={formData.programId}
+                    onChange={(e) => setFormData({ ...formData, programId: e.target.value })}
+                    className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
+                  >
+                    {programs.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-300 mb-1">Institutional Email</label>
+                <input
+                  type="email"
+                  required
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
+                  placeholder="student@student.nova.edu.in"
+                />
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 bg-slate-800 text-slate-300 font-semibold rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-slate-950 font-bold rounded-lg shadow-sm"
+                >
+                  {editingStudent ? 'Update Record' : 'Save Student'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
