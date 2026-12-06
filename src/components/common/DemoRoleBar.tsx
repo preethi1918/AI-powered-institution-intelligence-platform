@@ -4,13 +4,13 @@ import { UserRole } from '../../types';
 import { Shield, UserCheck, Sparkles } from 'lucide-react';
 
 const roles: { role: UserRole; label: string; iconBg: string }[] = [
+  { role: 'super_admin', label: 'Super Admin', iconBg: 'bg-rose-100 text-rose-700' },
   { role: 'principal', label: 'Principal', iconBg: 'bg-purple-100 text-purple-700' },
-  { role: 'registrar', label: 'Registrar', iconBg: 'bg-indigo-100 text-indigo-700' },
+  { role: 'admin', label: 'Admin', iconBg: 'bg-slate-200 text-slate-700' },
   { role: 'iqac_coordinator', label: 'IQAC Coordinator', iconBg: 'bg-blue-100 text-blue-700' },
   { role: 'hod', label: 'HOD (CSE)', iconBg: 'bg-sky-100 text-sky-700' },
   { role: 'faculty', label: 'Faculty', iconBg: 'bg-emerald-100 text-emerald-700' },
-  { role: 'accreditation_officer', label: 'Accreditation Officer', iconBg: 'bg-amber-100 text-amber-700' },
-  { role: 'super_admin', label: 'Super Admin', iconBg: 'bg-rose-100 text-rose-700' }
+  { role: 'student', label: 'Student', iconBg: 'bg-teal-100 text-teal-700' }
 ];
 
 export const DemoRoleBar: React.FC = () => {

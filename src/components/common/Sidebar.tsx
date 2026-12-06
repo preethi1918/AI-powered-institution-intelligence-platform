@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { canAccessModule, AppModuleId } from '../../config/rbac';
 import {
   LayoutDashboard,
   Users,
@@ -15,11 +16,11 @@ import {
   BarChart3,
   FileBarChart,
   Brain,
-  MessageSquare,
   Bell,
   History,
   Settings,
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -49,7 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
   closeMobileSidebar
 }) => {
-  const { evidence, complianceItems, aiInsights, notifications } = useApp();
+  const { currentUser, evidence, complianceItems, aiInsights, notifications } = useApp();
 
   const pendingVerificationCount = evidence.filter((e) => e.verificationStatus === 'Pending').length;
   const atRiskComplianceCount = complianceItems.filter((c) => c.status === 'At Risk' || c.riskLevel === 'High').length;
@@ -129,18 +130,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar Navigation Panel */}
       <aside
-        className={`fixed md:sticky top-[57px] left-0 z-40 w-60 h-[calc(100vh-57px)] bg-white text-slate-700 border-r border-slate-200 flex flex-col transition-transform duration-300 ease-in-out shrink-0 ${
+        className={`fixed md:sticky top-0 md:top-[57px] left-0 z-50 md:z-40 w-64 md:w-60 h-screen md:h-[calc(100vh-57px)] bg-white text-slate-700 border-r border-slate-200 flex flex-col transition-transform duration-300 ease-in-out shrink-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5 scrollbar-thin scrollbar-thumb-slate-200">
-          {navGroups.map((group, idx) => (
-            <div key={idx} className="space-y-0.5">
-              <h3 className="px-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">
-                {group.groupName}
-              </h3>
+        <div className="md:hidden flex items-center justify-between px-4 py-3 border-b border-slate-200">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-800">Navigation</span>
+          <button
+            onClick={closeMobileSidebar}
+            className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-              {group.items.map((item) => {
+        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5 scrollbar-thin scrollbar-thumb-slate-200">
+          {navGroups.map((group, idx) => {
+            const visibleItems = group.items.filter((item) =>
+              canAccessModule(currentUser?.role, item.id as AppModuleId)
+            );
+            if (visibleItems.length === 0) return null;
+
+            return (
+              <div key={idx} className="space-y-0.5">
+                <h3 className="px-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                  {group.groupName}
+                </h3>
+
+                {visibleItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
 
@@ -172,7 +190,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 );
               })}
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Sidebar Footer Info */}

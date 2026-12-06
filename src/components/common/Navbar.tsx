@@ -18,13 +18,15 @@ interface NavbarProps {
   setActiveTab: (tab: string) => void;
   toggleSidebar: () => void;
   openAIAssistant: () => void;
+  onGlobalSearch?: (query: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
   toggleSidebar,
-  openAIAssistant
+  openAIAssistant,
+  onGlobalSearch
 }) => {
   const { currentUser, logout, notifications, markNotificationRead, institution } = useApp();
   const [showNotifications, setShowNotifications] = useState(false);
@@ -36,7 +38,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      setActiveTab('Activities'); // Default search redirect to activities
+      if (onGlobalSearch) {
+        onGlobalSearch(searchQuery.trim());
+      } else {
+        setActiveTab('Activities');
+      }
     }
   };
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { ToastProvider } from './context/ToastContext';
 
 // Common Components
 import { DemoRoleBar } from './components/common/DemoRoleBar';
@@ -46,12 +47,15 @@ function MainApp() {
   const [activeTab, setActiveTab] = useState<string>('Dashboard');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [aiAssistantOpen, setAIAssistantOpen] = useState<boolean>(false);
+  const [addActivityModalOpen, setAddActivityModalOpen] = useState<boolean>(false);
+  const [uploadEvidenceModalOpen, setUploadEvidenceModalOpen] = useState<boolean>(false);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState<string>('');
 
   // Auth pages state
-  const [viewMode, setViewMode] = useState<'landing' | 'login' | 'app'>('app'); // Default to prototype app mode
+  const [viewMode, setViewMode] = useState<'landing' | 'login' | 'app'>('app');
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState<boolean>(false);
 
-  if (!isAuthenticated && viewMode === 'login') {
+  if (!isAuthenticated || viewMode === 'login') {
     return (
       <>
         <LoginPage
@@ -75,11 +79,33 @@ function MainApp() {
     );
   }
 
+  const handleOpenAddActivity = () => {
+    setActiveTab('Activities');
+    setAddActivityModalOpen(true);
+  };
+
+  const handleOpenUploadEvidence = () => {
+    setActiveTab('Evidence Repository');
+    setUploadEvidenceModalOpen(true);
+  };
+
+  const handleGlobalSearch = (query: string) => {
+    setGlobalSearchQuery(query);
+    setActiveTab('Activities');
+  };
+
   // Active Tab View Switcher
   const renderTabContent = () => {
     switch (activeTab) {
       case 'Dashboard':
-        return <ExecutiveDashboard setActiveTab={setActiveTab} />;
+        return (
+          <ExecutiveDashboard
+            setActiveTab={setActiveTab}
+            openAIAssistant={() => setAIAssistantOpen(true)}
+            openAddActivityModal={handleOpenAddActivity}
+            openUploadEvidenceModal={handleOpenUploadEvidence}
+          />
+        );
       case 'AI Insights':
         return <AIInsightsCenter openAIAssistant={() => setAIAssistantOpen(true)} />;
       case 'Analytics':
@@ -93,11 +119,24 @@ function MainApp() {
       case 'Programs':
         return <ProgramManagement />;
       case 'Activities':
-        return <ActivityManagement />;
+        return (
+          <ActivityManagement
+            key={globalSearchQuery || 'activities'}
+            isAddModalOpen={addActivityModalOpen}
+            setIsAddModalOpen={setAddActivityModalOpen}
+            openUploadEvidenceModal={handleOpenUploadEvidence}
+            initialSearchQuery={globalSearchQuery}
+          />
+        );
       case 'Achievements':
         return <AchievementManagement />;
       case 'Evidence Repository':
-        return <EvidenceRepository />;
+        return (
+          <EvidenceRepository
+            isUploadModalOpen={uploadEvidenceModalOpen}
+            setIsUploadModalOpen={setUploadEvidenceModalOpen}
+          />
+        );
       case 'Verification':
         return <VerificationWorkspace />;
       case 'Accreditation':
@@ -113,7 +152,14 @@ function MainApp() {
       case 'Settings':
         return <SettingsView />;
       default:
-        return <ExecutiveDashboard setActiveTab={setActiveTab} />;
+        return (
+          <ExecutiveDashboard
+            setActiveTab={setActiveTab}
+            openAIAssistant={() => setAIAssistantOpen(true)}
+            openAddActivityModal={handleOpenAddActivity}
+            openUploadEvidenceModal={handleOpenUploadEvidence}
+          />
+        );
     }
   };
 
@@ -128,6 +174,7 @@ function MainApp() {
         setActiveTab={setActiveTab}
         toggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         openAIAssistant={() => setAIAssistantOpen(true)}
+        onGlobalSearch={handleGlobalSearch}
       />
 
       {/* Main Layout Container */}
@@ -141,7 +188,7 @@ function MainApp() {
         />
 
         {/* Main Content View Container */}
-        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden">
           {renderTabContent()}
         </main>
       </div>
@@ -157,9 +204,11 @@ function MainApp() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <MainApp />
-    </AppProvider>
+    <ToastProvider>
+      <AppProvider>
+        <MainApp />
+      </AppProvider>
+    </ToastProvider>
   );
 }
 

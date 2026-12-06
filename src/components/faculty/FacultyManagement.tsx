@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useToast } from '../../context/ToastContext';
 import { Faculty } from '../../types';
+import { PageHeader, EmptyState } from '../common/UIPrimitives';
 import {
   Users,
   Search,
@@ -8,19 +10,15 @@ import {
   Plus,
   Edit2,
   Trash2,
-  X,
-  BookOpen,
-  Award,
-  Mail,
-  Phone
+  X
 } from 'lucide-react';
 
 export const FacultyManagement: React.FC = () => {
   const { faculty, departments, addFaculty, updateFaculty, deleteFaculty } = useApp();
+  const { showToast } = useToast();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
-  const [selectedFaculty, setSelectedFaculty] = useState<Faculty | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
 
@@ -84,60 +82,55 @@ export const FacultyManagement: React.FC = () => {
         ...formData,
         departmentName: dept?.name || editingFaculty.departmentName
       });
+      showToast({ title: 'Faculty profile updated', description: formData.name, type: 'success' });
     } else {
       addFaculty({
         ...formData,
         departmentName: dept?.name || 'Computer Science & Engineering',
-        activityCount: 4,
-        publicationsCount: 6,
-        patentsCount: 1,
+        activityCount: 0,
+        publicationsCount: 0,
+        patentsCount: 0,
         avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80'
       });
+      showToast({ title: 'Faculty member added', description: formData.name, type: 'success' });
     }
     setIsModalOpen(false);
   };
 
   return (
     <div className="space-y-5 pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#131826] p-5 rounded-xl border border-slate-800 shadow-sm">
-        <div>
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            <Users className="w-5 h-5 text-sky-400" />
-            Faculty Directory & Publications
-          </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Institutional faculty portfolio, research outputs, and activity leadership
-          </p>
-        </div>
+      <PageHeader
+        title="Faculty Directory & Publications"
+        subtitle="Institutional faculty portfolio, research outputs, and activity leadership"
+        icon={<Users className="w-5 h-5" />}
+        actions={
+          <button
+            onClick={handleOpenAdd}
+            className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs rounded-xl shadow-xs flex items-center gap-2 transition-all"
+          >
+            <Plus className="w-4 h-4" /> Add Faculty Record
+          </button>
+        }
+      />
 
-        <button
-          onClick={handleOpenAdd}
-          className="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-slate-950 font-bold text-xs rounded-lg shadow-sm flex items-center gap-2 transition-all self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" /> Add Faculty Record
-        </button>
-      </div>
-
-      {/* Search & Filters */}
-      <div className="bg-[#131826] p-3 rounded-xl border border-slate-800 flex flex-col sm:flex-row gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search by faculty name, employee ID, or specialization..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#0b0f19] text-slate-100 placeholder-slate-500 text-xs rounded-lg pl-10 pr-4 py-1.5 border border-slate-800 focus:border-sky-500 outline-none transition-all"
+            className="w-full bg-slate-50 text-slate-900 placeholder-slate-400 text-xs rounded-xl pl-10 pr-4 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none transition-all"
           />
         </div>
 
         <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-slate-500" />
+          <Filter className="w-4 h-4 text-slate-400 shrink-0" />
           <select
             value={selectedDept}
             onChange={(e) => setSelectedDept(e.target.value)}
-            className="bg-[#0b0f19] text-slate-200 text-xs rounded-lg px-3 py-1.5 border border-slate-800 focus:border-sky-500 outline-none transition-all"
+            className="w-full sm:w-auto bg-slate-50 text-slate-800 text-xs rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none transition-all"
           >
             <option value="ALL">All Departments</option>
             {departments.map((d) => (
@@ -149,138 +142,143 @@ export const FacultyManagement: React.FC = () => {
         </div>
       </div>
 
-      {/* Faculty Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredFaculty.map((fac) => (
-          <div
-            key={fac.id}
-            onClick={() => setSelectedFaculty(fac)}
-            className="bg-[#131826] p-4 rounded-xl border border-slate-800 hover:border-slate-700 transition-all cursor-pointer space-y-3 relative group"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src={fac.avatar || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80'}
-                  alt={fac.name}
-                  className="w-10 h-10 rounded-lg object-cover ring-1 ring-sky-500/30"
-                />
-                <div>
-                  <h4 className="font-bold text-sm text-white group-hover:text-sky-400 transition-colors">
-                    {fac.name}
-                  </h4>
-                  <p className="text-[11px] text-sky-400 font-semibold">{fac.designation}</p>
-                  <p className="text-[10px] text-slate-500 font-mono">{fac.employeeId}</p>
+      {filteredFaculty.length === 0 ? (
+        <EmptyState
+          title="No faculty records found"
+          description="Try clearing the search filter or add a new faculty profile."
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredFaculty.map((fac) => (
+            <div
+              key={fac.id}
+              className="bg-white p-5 rounded-2xl border border-slate-200/90 hover:border-blue-300 hover:shadow-sm transition-all space-y-4 group"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={fac.avatar || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80'}
+                    alt={fac.name}
+                    className="w-11 h-11 rounded-xl object-cover border border-slate-200"
+                  />
+                  <div>
+                    <h4 className="font-bold text-sm text-slate-900 group-hover:text-blue-700 transition-colors">
+                      {fac.name}
+                    </h4>
+                    <p className="text-[11px] text-blue-700 font-semibold">{fac.designation}</p>
+                    <p className="text-[10px] text-slate-500 font-mono">{fac.employeeId}</p>
+                  </div>
+                </div>
+
+                <span className="bg-slate-100 text-slate-700 font-semibold text-[10px] px-2.5 py-0.5 rounded-md border border-slate-200">
+                  {fac.departmentName.split(' ')[0]}
+                </span>
+              </div>
+
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/70 text-xs space-y-0.5">
+                <span className="text-[10px] text-slate-400 font-semibold uppercase block">Specialization</span>
+                <p className="text-slate-700 line-clamp-1">{fac.specialization}</p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="bg-sky-50 p-2 rounded-xl border border-sky-200/70">
+                  <span className="text-[10px] text-sky-700 block">Activities</span>
+                  <span className="font-extrabold text-sky-900 font-mono">{fac.activityCount}</span>
+                </div>
+                <div className="bg-indigo-50 p-2 rounded-xl border border-indigo-200/70">
+                  <span className="text-[10px] text-indigo-700 block">Papers</span>
+                  <span className="font-extrabold text-indigo-900 font-mono">{fac.publicationsCount}</span>
+                </div>
+                <div className="bg-amber-50 p-2 rounded-xl border border-amber-200/70">
+                  <span className="text-[10px] text-amber-700 block">Patents</span>
+                  <span className="font-extrabold text-amber-900 font-mono">{fac.patentsCount}</span>
                 </div>
               </div>
 
-              <span className="bg-[#0b0f19] text-slate-300 font-bold text-[10px] px-2 py-0.5 rounded border border-slate-800">
-                {fac.departmentName.split(' ')[0]}
-              </span>
-            </div>
-
-            <div className="bg-[#0b0f19] p-2.5 rounded-lg border border-slate-800 text-xs space-y-0.5">
-              <span className="text-[10px] text-slate-500 font-semibold uppercase block">Specialization</span>
-              <p className="text-slate-300 line-clamp-1">{fac.specialization}</p>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1 border-t border-slate-800">
-              <div className="bg-[#0b0f19] p-1.5 rounded border border-slate-800">
-                <span className="text-[10px] text-slate-500 block">Activities</span>
-                <span className="font-extrabold text-sky-400 font-mono">{fac.activityCount}</span>
-              </div>
-              <div className="bg-[#0b0f19] p-1.5 rounded border border-slate-800">
-                <span className="text-[10px] text-slate-500 block">Papers</span>
-                <span className="font-extrabold text-indigo-400 font-mono">{fac.publicationsCount}</span>
-              </div>
-              <div className="bg-[#0b0f19] p-1.5 rounded border border-slate-800">
-                <span className="text-[10px] text-slate-500 block">Patents</span>
-                <span className="font-extrabold text-amber-400 font-mono">{fac.patentsCount}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-800">
-              <span className="text-[11px] text-slate-400">{fac.email}</span>
-              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                <button
-                  onClick={() => handleOpenEdit(fac)}
-                  className="p-1 text-slate-400 hover:text-sky-400 rounded hover:bg-slate-800"
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => deleteFaculty(fac.id)}
-                  className="p-1 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+              <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+                <span className="text-[11px] text-slate-500 truncate">{fac.email}</span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => handleOpenEdit(fac)}
+                    className="p-1.5 text-slate-500 hover:text-blue-700 rounded-lg hover:bg-blue-50"
+                    title="Edit Faculty"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      deleteFaculty(fac.id);
+                      showToast({ title: 'Faculty record removed', description: fac.name, type: 'info' });
+                    }}
+                    className="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50"
+                    title="Delete Faculty"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
-      {/* Modal for Add / Edit */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#131826] rounded-xl shadow-2xl border border-slate-800 w-full max-w-lg p-6 relative">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsModalOpen(false)}
-              className="p-1.5 text-slate-400 hover:text-slate-200 rounded-lg hover:bg-slate-800 absolute top-4 right-4"
+              className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 absolute top-4 right-4"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-bold text-white mb-1">
+            <h3 className="text-base font-bold text-slate-900 mb-1">
               {editingFaculty ? 'Edit Faculty Profile' : 'Add Faculty Member'}
             </h3>
-            <p className="text-xs text-slate-400 mb-4">Official HR & Academic records registration.</p>
+            <p className="text-xs text-slate-500 mb-4">Official HR & Academic records registration.</p>
 
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-300 mb-1">Full Name & Honorific</label>
+                <label className="block font-semibold text-slate-700 mb-1">Full Name & Honorific</label>
                 <input
                   type="text"
                   required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
+                  className="w-full bg-slate-50 text-slate-900 rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none"
                   placeholder="e.g. Dr. Rajeshwari Sharma"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-300 mb-1">Employee ID</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Employee ID</label>
                   <input
                     type="text"
                     required
                     value={formData.employeeId}
                     onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
-                    className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 font-mono outline-none"
+                    className="w-full bg-slate-50 text-slate-900 rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none font-mono"
                   />
                 </div>
-
                 <div>
-                  <label className="block font-medium text-slate-300 mb-1">Designation</label>
-                  <select
+                  <label className="block font-semibold text-slate-700 mb-1">Designation</label>
+                  <input
+                    type="text"
+                    required
                     value={formData.designation}
                     onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                    className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
-                  >
-                    <option value="Professor & HOD">Professor & HOD</option>
-                    <option value="Professor">Professor</option>
-                    <option value="Associate Professor">Associate Professor</option>
-                    <option value="Assistant Professor">Assistant Professor</option>
-                  </select>
+                    className="w-full bg-slate-50 text-slate-900 rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none"
+                  />
                 </div>
               </div>
 
               <div>
-                <label className="block font-medium text-slate-300 mb-1">Department</label>
+                <label className="block font-semibold text-slate-700 mb-1">Department</label>
                 <select
                   value={formData.departmentId}
                   onChange={(e) => setFormData({ ...formData, departmentId: e.target.value })}
-                  className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
+                  className="w-full bg-slate-50 text-slate-900 rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none"
                 >
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -291,25 +289,26 @@ export const FacultyManagement: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-medium text-slate-300 mb-1">Research Specialization</label>
+                <label className="block font-semibold text-slate-700 mb-1">Specialization</label>
                 <input
                   type="text"
                   required
                   value={formData.specialization}
                   onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
-                  className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
-                  placeholder="e.g. Deep Learning, Cloud Computing, High Power VLSI"
+                  className="w-full bg-slate-50 text-slate-900 rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none"
+                  placeholder="e.g. Machine Learning, Cloud Security"
                 />
               </div>
 
               <div>
-                <label className="block font-medium text-slate-300 mb-1">Institutional Email</label>
+                <label className="block font-semibold text-slate-700 mb-1">Email</label>
                 <input
                   type="email"
                   required
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full bg-[#0b0f19] text-slate-100 rounded-lg px-3 py-2 border border-slate-800 focus:border-sky-500 outline-none"
+                  className="w-full bg-slate-50 text-slate-900 rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none"
+                  placeholder="faculty@nova.edu.in"
                 />
               </div>
 
@@ -317,15 +316,15 @@ export const FacultyManagement: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 text-slate-300 font-semibold rounded-lg"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-slate-950 font-bold rounded-lg shadow-sm"
+                  className="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl shadow-xs"
                 >
-                  {editingFaculty ? 'Update Faculty' : 'Save Record'}
+                  {editingFaculty ? 'Update Faculty' : 'Save Faculty'}
                 </button>
               </div>
             </form>
