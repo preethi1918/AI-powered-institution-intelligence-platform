@@ -1,91 +1,117 @@
-import express from "express";
-import path from "path";
-import { createServer as createViteServer } from "vite";
-import { GoogleGenAI } from "@google/genai";
-import dotenv from "dotenv";
-
-dotenv.config();
+import express from 'express';
+import path from 'path';
+import { createServer as createViteServer } from 'vite';
+import { GoogleGenAI } from '@google/genai';
+import { serverConfig } from './server/config/env.js';
+import {
+  corsMiddleware,
+  createApiRateLimiter,
+  errorHandlerMiddleware,
+  requestIdMiddleware,
+  securityHeadersMiddleware,
+} from './server/middleware/security.js';
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = serverConfig.port;
 
-  app.use(express.json({ limit: "10mb" }));
+  app.set('trust proxy', 1);
+  app.use(requestIdMiddleware);
+  app.use(securityHeadersMiddleware);
+  app.use(corsMiddleware);
+  app.use(express.json({ limit: '15mb' }));
+  app.use('/api', createApiRateLimiter({ windowMs: 60_000, maxRequests: 120 }));
 
-  // Initialize Gemini AI Client lazily/safely
   const getAiClient = () => {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
+    if (!serverConfig.geminiApiKey) {
       return null;
     }
-    return new GoogleGenAI({ apiKey });
+    return new GoogleGenAI({ apiKey: serverConfig.geminiApiKey });
   };
 
-  // API Routes
-  app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", app: "AI-Powered Institutional Intelligence Platform" });
+  // Health Check Endpoint
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      app: 'AI-Powered Institutional Intelligence Platform',
+      environment: serverConfig.nodeEnv,
+      timestamp: new Date().toISOString(),
+      services: {
+        geminiConfigured: serverConfig.isGeminiConfigured,
+        firebaseAdminConfigured: serverConfig.isFirebaseAdminConfigured,
+        firebaseClientConfigured: serverConfig.isFirebaseClientConfigured,
+      },
+    });
   });
 
   // Proxy Endpoint for AI Intelligence
-  app.post("/api/ai/analyze", async (req, res) => {
+  app.post('/api/ai/analyze', async (req, res, next) => {
     try {
-      const { prompt, context } = req.body;
-      const ai = getAiClient();
+      const { prompt, context } = req.body || {};
+      if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+        return res.status(400).json({ error: 'A non-empty prompt is required.' });
+      }
 
+      const ai = getAiClient();
       if (!ai) {
         return res.json({
-          source: "fallback",
-          message: "AI key not configured in environment. Using embedded Institutional AI Engine."
+          source: 'fallback',
+          message: 'AI key not configured in environment. Using embedded Institutional AI Engine.',
         });
       }
 
       const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: serverConfig.geminiModel,
         contents: [
           {
-            role: "user",
+            role: 'user',
             parts: [
               {
-                text: `You are the AI Intelligence Engine for an Indian Higher Education Institution (HEI) called Nova Institute of Technology. You analyze institutional data for NAAC, NBA, NIRF, AISHE, and compliance.
-                
+                text: `You are the AI Intelligence Engine for an Indian Higher Education Institution (HEI). You analyze authorized institutional data for NAAC, NBA, NIRF, AISHE, AICTE, UGC, and NEP 2020 compliance.
+
 Context Data: ${JSON.stringify(context || {})}
 
-User Query: ${prompt}
+User Query: ${prompt.trim()}
 
-Provide a structured, executive-level response with key findings, accreditation impacts, and recommended actionable steps for IQAC and Principal.`
-              }
-            ]
-          }
-        ]
+Provide a structured, executive-level response with key findings, accreditation impacts, and recommended actionable steps.`,
+              },
+            ],
+          },
+        ],
       });
 
       return res.json({
-        source: "gemini",
-        response: response.text
+        source: 'gemini',
+        response: response.text,
       });
-    } catch (error: any) {
-      console.error("AI Generation Error:", error);
-      return res.status(500).json({ error: error.message || "Failed to process AI query" });
+    } catch (error) {
+      return next(error);
     }
   });
 
+  app.use('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found' });
+  });
+
+  app.use(errorHandlerMiddleware);
+
   // Vite Middleware for Dev / Static fallback for Prod
-  if (process.env.NODE_ENV !== "production") {
+  if (serverConfig.nodeEnv !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: "spa",
+      appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
+    const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`[AI-IIP Server] Running on http://localhost:${PORT}`);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[AI-IIP Server] Running on http://localhost:${PORT} (${serverConfig.nodeEnv})`);
   });
 }
 

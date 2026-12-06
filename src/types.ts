@@ -1,14 +1,17 @@
-export type UserRole = 
+export type UserRole =
   | 'super_admin'
   | 'principal'
+  | 'admin'
   | 'registrar'
   | 'iqac_coordinator'
   | 'hod'
   | 'faculty'
-  | 'accreditation_officer';
+  | 'accreditation_officer'
+  | 'student';
 
 export interface User {
   id: string;
+  uid?: string;
   name: string;
   email: string;
   role: UserRole;
@@ -17,6 +20,11 @@ export interface User {
   departmentName?: string;
   designation?: string;
   phone?: string;
+  registerNumber?: string;
+  employeeId?: string;
+  status?: 'Active' | 'Inactive';
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Institution {
@@ -69,12 +77,18 @@ export interface Student {
   programId: string;
   programName: string;
   academicYear: string;
+  semester?: number;
+  cgpa?: number;
+  batch?: string;
+  mentorName?: string;
   email: string;
   phone: string;
   activityCount: number;
   achievementCount: number;
   status: 'Active' | 'Graduated' | 'On Leave';
   avatar?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Faculty {
@@ -94,7 +108,17 @@ export interface Faculty {
   avatar?: string;
 }
 
-export type ActivityCategory = 
+export type ActivityCategory =
+  | 'Certification'
+  | 'Internship'
+  | 'Hackathon'
+  | 'Workshop'
+  | 'Project'
+  | 'Publication'
+  | 'Competition'
+  | 'Award'
+  | 'Sports'
+  | 'Cultural'
   | 'Academic'
   | 'Co-curricular'
   | 'Extra-curricular'
@@ -103,12 +127,18 @@ export type ActivityCategory =
   | 'Entrepreneurship'
   | 'Extension'
   | 'Community service'
-  | 'Sports'
-  | 'Cultural'
-  | 'Placement'
-  | 'Internship';
+  | 'Placement';
 
-export type ActivityStatus = 'Draft' | 'Submitted' | 'Under Review' | 'Verified' | 'Rejected';
+export type ActivityStatus =
+  | 'Draft'
+  | 'Submitted'
+  | 'Under Review'
+  | 'Faculty Reviewed'
+  | 'Coordinator Approved'
+  | 'HOD Approved'
+  | 'Verified'
+  | 'Rejected'
+  | 'Resubmitted';
 
 export interface Activity {
   id: string;
@@ -119,16 +149,28 @@ export interface Activity {
   departmentName: string;
   coordinatorId: string;
   coordinatorName: string;
+  submittedBy?: string;
+  submittedByName?: string;
+  submittedByRole?: UserRole;
+  studentId?: string;
+  studentName?: string;
+  registerNumber?: string;
+  organizer?: string;
+  level?: AchievementLevel;
   date: string;
   venue: string;
   participantsCount: number;
   status: ActivityStatus;
+  requiresHodApproval?: boolean;
+  rejectionReason?: string;
   evidenceRequired: boolean;
   evidenceId?: string;
+  documentId?: string;
   objectives: string;
   outcomes: string;
   academicYear: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type AchievementLevel = 'National' | 'International' | 'State' | 'Institutional' | 'District';
@@ -272,4 +314,130 @@ export interface ReportConfig {
   academicYear: string;
   generatedBy: string;
   generatedAt: string;
+}
+
+export interface DocumentIntelligenceAnalysis {
+  extractedText: string;
+  documentType: string;
+  confidenceScore: number;
+  extractedFields: {
+    recipientName?: string;
+    issuerOrganization?: string;
+    eventOrCourseTitle?: string;
+    issueDate?: string;
+    certificateId?: string;
+    department?: string;
+    category?: string;
+  };
+  missingFields: string[];
+  duplicateDetected: boolean;
+  duplicateMatchId?: string;
+  duplicateReason?: string;
+  anomalyFlags: string[];
+  aiSummary: string;
+  recommendedDecision: 'Recommend Verification' | 'Needs Human Inspection' | 'Flagged';
+  analyzedAt: string;
+  engine: 'gemini' | 'heuristic';
+}
+
+export interface DocumentRecord {
+  id: string;
+  title: string;
+  recordType: 'Certificate' | 'Activity Proof' | 'Project Report' | 'Publication' | 'Event Record' | 'Institutional Evidence' | 'Student Record' | 'Faculty Record';
+  category: string;
+  fileName: string;
+  fileSize: string;
+  fileType: string;
+  fileHash?: string;
+  storagePath?: string;
+  fileUrl: string;
+  departmentId: string;
+  departmentName: string;
+  uploadedBy: string;
+  uploadedByName: string;
+  uploadedByRole: string;
+  studentId?: string;
+  activityId?: string;
+  accreditationFrameworks: AccreditationFramework[];
+  verificationStatus: EvidenceStatus;
+  intelligence?: DocumentIntelligenceAnalysis;
+  uploadedAt: string;
+  updatedAt?: string;
+}
+
+export type ApprovalStage =
+  | 'Faculty Review'
+  | 'Coordinator Approval'
+  | 'HOD Approval'
+  | 'Admin Verification';
+
+export interface ApprovalStep {
+  id: string;
+  requestId: string;
+  targetId: string;
+  targetType: 'activity' | 'document' | 'evidence';
+  stage: ApprovalStage;
+  decision: 'Approved' | 'Rejected' | 'Resubmitted' | 'Pending';
+  reviewerId: string;
+  reviewerName: string;
+  reviewerRole: UserRole;
+  comments: string;
+  rejectionReason?: string;
+  timestamp: string;
+}
+
+export interface VerificationRequest {
+  id: string;
+  targetId: string;
+  targetType: 'activity' | 'document' | 'evidence';
+  title: string;
+  category: string;
+  departmentId: string;
+  departmentName: string;
+  submittedBy: string;
+  submittedByName: string;
+  submittedByRole: UserRole;
+  currentStage: ApprovalStage;
+  requiresHodApproval: boolean;
+  status: 'Pending' | 'In Progress' | 'Verified' | 'Rejected' | 'Resubmitted';
+  rejectionReason?: string;
+  resubmissionCount: number;
+  documentId?: string;
+  aiSummary?: string;
+  aiFlags?: string[];
+  history: ApprovalStep[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InstitutionalEvent {
+  id: string;
+  title: string;
+  category: ActivityCategory;
+  departmentId: string;
+  departmentName: string;
+  organizerName: string;
+  date: string;
+  venue: string;
+  participantsCount: number;
+  status: 'Upcoming' | 'Ongoing' | 'Completed';
+  description: string;
+  evidenceId?: string;
+  createdAt: string;
+}
+
+export interface AccreditationEvidenceRecord {
+  id: string;
+  framework: AccreditationFramework;
+  criterionId: string;
+  criterionCode: string;
+  title: string;
+  departmentId: string;
+  departmentName: string;
+  documentId?: string;
+  evidenceId?: string;
+  status: 'Mapped' | 'Verified' | 'Needs Review' | 'Missing';
+  mappedBy: string;
+  mappedAt: string;
+  notes?: string;
 }
