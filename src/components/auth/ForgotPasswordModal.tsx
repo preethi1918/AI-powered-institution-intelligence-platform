@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Mail, CheckCircle2, X } from 'lucide-react';
+import { Mail, CheckCircle2, X, Loader2 } from 'lucide-react';
+import { sendPasswordReset } from '../../services/authService';
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -9,13 +10,24 @@ interface ForgotPasswordModalProps {
 export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen, onClose }) => {
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email) {
+    setErrorMsg('');
+    if (!email) return;
+
+    setIsLoading(true);
+    try {
+      await sendPasswordReset(email);
       setSubmitted(true);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Unable to send reset email.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -35,6 +47,12 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
             <p className="text-xs text-slate-500 mt-1 mb-4">
               Enter your registered college/university email to receive password reset instructions.
             </p>
+
+            {errorMsg && (
+              <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
+                {errorMsg}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
@@ -56,8 +74,10 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
 
               <button
                 type="submit"
-                className="w-full py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs rounded-xl transition-all shadow-sm"
+                disabled={isLoading}
+                className="w-full py-2.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-bold text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-2"
               >
+                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                 Send Password Reset Link
               </button>
             </form>
@@ -69,7 +89,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
             </div>
             <h3 className="text-base font-bold text-slate-900">Reset Link Sent</h3>
             <p className="text-xs text-slate-600">
-              An email with password reset instructions has been sent to <strong>{email}</strong>.
+              Password reset instructions have been dispatched to <strong>{email}</strong>.
             </p>
             <button
               onClick={onClose}

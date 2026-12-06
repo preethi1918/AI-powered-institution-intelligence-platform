@@ -21,7 +21,7 @@ interface AIAssistantModalProps {
 }
 
 export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onClose }) => {
-  const { institution, activities, evidence, criteriaMetrics, complianceItems, departments } = useApp();
+  const { institution, activities, evidence, criteriaMetrics, complianceItems, departments, currentUser } = useApp();
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'init-1',
@@ -58,6 +58,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
     try {
       const responseText = await askInstitutionalAI({
         prompt: promptToUse,
+        currentUser,
         contextData: {
           readinessScore: institution.readinessScore,
           activitiesCount: activities.length,

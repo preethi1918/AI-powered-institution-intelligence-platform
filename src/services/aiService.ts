@@ -1,7 +1,9 @@
-import { Activity, Evidence, CriterionMetric, ComplianceItem, AIInsight } from '../types';
+import { Activity, Evidence, CriterionMetric, ComplianceItem, AIInsight, User } from '../types';
+import { buildAuthHeaders } from './authService';
 
 export interface AIAnalysisRequest {
   prompt: string;
+  currentUser?: User | null;
   contextData?: {
     readinessScore?: number;
     activitiesCount?: number;
@@ -14,9 +16,13 @@ export interface AIAnalysisRequest {
 
 export async function askInstitutionalAI(request: AIAnalysisRequest): Promise<string> {
   try {
+    const authHeaders = await buildAuthHeaders(request.currentUser ?? null);
     const response = await fetch('/api/ai/analyze', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders,
+      },
       body: JSON.stringify({
         prompt: request.prompt,
         context: request.contextData

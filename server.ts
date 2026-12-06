@@ -10,6 +10,11 @@ import {
   requestIdMiddleware,
   securityHeadersMiddleware,
 } from './server/middleware/security.js';
+import {
+  verifyAuthMiddleware,
+  requireRoles,
+  type AuthenticatedRequest,
+} from './server/middleware/auth.js';
 
 async function startServer() {
   const app = express();
@@ -44,50 +49,70 @@ async function startServer() {
     });
   });
 
-  // Proxy Endpoint for AI Intelligence
-  app.post('/api/ai/analyze', async (req, res, next) => {
-    try {
-      const { prompt, context } = req.body || {};
-      if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
-        return res.status(400).json({ error: 'A non-empty prompt is required.' });
-      }
+  // Verified Session Identity Endpoint
+  app.get('/api/auth/me', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
+    res.json({ actor: req.actor });
+  });
 
-      const ai = getAiClient();
-      if (!ai) {
-        return res.json({
-          source: 'fallback',
-          message: 'AI key not configured in environment. Using embedded Institutional AI Engine.',
-        });
-      }
+  // Proxy Endpoint for AI Intelligence (protected by server-side auth & RBAC)
+  app.post(
+    '/api/ai/analyze',
+    verifyAuthMiddleware,
+    requireRoles([
+      'super_admin',
+      'principal',
+      'admin',
+      'registrar',
+      'iqac_coordinator',
+      'hod',
+      'faculty',
+      'accreditation_officer',
+    ]),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const { prompt, context } = req.body || {};
+        if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+          return res.status(400).json({ error: 'A non-empty prompt is required.' });
+        }
 
-      const response = await ai.models.generateContent({
-        model: serverConfig.geminiModel,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `You are the AI Intelligence Engine for an Indian Higher Education Institution (HEI). You analyze authorized institutional data for NAAC, NBA, NIRF, AISHE, AICTE, UGC, and NEP 2020 compliance.
+        const ai = getAiClient();
+        if (!ai) {
+          return res.json({
+            source: 'fallback',
+            message: 'AI key not configured in environment. Using embedded Institutional AI Engine.',
+          });
+        }
+
+        const response = await ai.models.generateContent({
+          model: serverConfig.geminiModel,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `You are the AI Intelligence Engine for an Indian Higher Education Institution (HEI). You analyze authorized institutional data for NAAC, NBA, NIRF, AISHE, AICTE, UGC, and NEP 2020 compliance.
+Caller Role: ${req.actor?.role || 'unknown'}
 
 Context Data: ${JSON.stringify(context || {})}
 
 User Query: ${prompt.trim()}
 
 Provide a structured, executive-level response with key findings, accreditation impacts, and recommended actionable steps.`,
-              },
-            ],
-          },
-        ],
-      });
+                },
+              ],
+            },
+          ],
+        });
 
-      return res.json({
-        source: 'gemini',
-        response: response.text,
-      });
-    } catch (error) {
-      return next(error);
+        return res.json({
+          source: 'gemini',
+          response: response.text,
+        });
+      } catch (error) {
+        return next(error);
+      }
     }
-  });
+  );
 
   app.use('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found' });

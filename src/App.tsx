@@ -1,16 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { ToastProvider } from './context/ToastContext';
+import { AppModuleId } from './config/rbac';
 
 // Common Components
 import { DemoRoleBar } from './components/common/DemoRoleBar';
 import { Navbar } from './components/common/Navbar';
 import { Sidebar } from './components/common/Sidebar';
+import { LoadingState } from './components/common/UIPrimitives';
 
 // Landing & Auth
 import { LandingPage } from './components/landing/LandingPage';
 import { LoginPage } from './components/auth/LoginPage';
 import { ForgotPasswordModal } from './components/auth/ForgotPasswordModal';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
 
 // Executive / Dashboard
 import { ExecutiveDashboard } from './components/dashboard/ExecutiveDashboard';
@@ -42,18 +45,80 @@ import { SettingsView } from './components/system/SettingsView';
 // AI Assistant Floating Modal
 import { AIAssistantModal } from './components/ai/AIAssistantModal';
 
+const TAB_TO_SLUG: Record<string, string> = {
+  Dashboard: 'dashboard',
+  'AI Insights': 'ai-insights',
+  Analytics: 'analytics',
+  Students: 'students',
+  Faculty: 'faculty',
+  Departments: 'departments',
+  Programs: 'programs',
+  Activities: 'activities',
+  Achievements: 'achievements',
+  'Evidence Repository': 'repository',
+  Verification: 'verification',
+  Accreditation: 'accreditation',
+  Compliance: 'compliance',
+  Reports: 'reports',
+  Notifications: 'notifications',
+  'Audit Logs': 'audit-logs',
+  Settings: 'settings',
+};
+
+function resolveInitialTab(): string {
+  const pathSlug = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+  const hashSlug = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  const slug = hashSlug || pathSlug;
+  const match = Object.entries(TAB_TO_SLUG).find(([, s]) => s === slug);
+  return match ? match[0] : 'Dashboard';
+}
+
 function MainApp() {
-  const { isAuthenticated } = useApp();
-  const [activeTab, setActiveTab] = useState<string>('Dashboard');
+  const { isAuthenticated, authLoading, currentUser, firebaseEnabled } = useApp();
+  const [activeTab, setActiveTabState] = useState<string>(resolveInitialTab);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [aiAssistantOpen, setAIAssistantOpen] = useState<boolean>(false);
   const [addActivityModalOpen, setAddActivityModalOpen] = useState<boolean>(false);
   const [uploadEvidenceModalOpen, setUploadEvidenceModalOpen] = useState<boolean>(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState<string>('');
 
-  // Auth pages state
-  const [viewMode, setViewMode] = useState<'landing' | 'login' | 'app'>('app');
+  const [viewMode, setViewMode] = useState<'landing' | 'login' | 'app'>(() =>
+    firebaseEnabled ? 'landing' : 'app'
+  );
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState<boolean>(false);
+
+  const setActiveTab = (tab: string) => {
+    setActiveTabState(tab);
+    const slug = TAB_TO_SLUG[tab] || 'dashboard';
+    window.history.replaceState(null, '', `/#/${slug}`);
+  };
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setActiveTabState(resolveInitialTab());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          <LoadingState message="Verifying institutional session..." />
+        </div>
+      </div>
+    );
+  }
+
+  if (viewMode === 'landing' && !isAuthenticated) {
+    return (
+      <LandingPage
+        onGoToLogin={() => setViewMode('login')}
+        onEnterDemo={() => setViewMode(firebaseEnabled ? 'login' : 'app')}
+      />
+    );
+  }
 
   if (!isAuthenticated || viewMode === 'login') {
     return (
@@ -61,21 +126,13 @@ function MainApp() {
         <LoginPage
           onSuccess={() => setViewMode('app')}
           onForgotPassword={() => setForgotPasswordOpen(true)}
+          onBackToLanding={() => setViewMode('landing')}
         />
         <ForgotPasswordModal
           isOpen={forgotPasswordOpen}
           onClose={() => setForgotPasswordOpen(false)}
         />
       </>
-    );
-  }
-
-  if (viewMode === 'landing') {
-    return (
-      <LandingPage
-        onGoToLogin={() => setViewMode('login')}
-        onEnterDemo={() => setViewMode('app')}
-      />
     );
   }
 
@@ -94,7 +151,6 @@ function MainApp() {
     setActiveTab('Activities');
   };
 
-  // Active Tab View Switcher
   const renderTabContent = () => {
     switch (activeTab) {
       case 'Dashboard':
@@ -165,10 +221,8 @@ function MainApp() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-sky-500 selection:text-white">
-      {/* Top Demo Persona Switcher Bar */}
       <DemoRoleBar />
 
-      {/* Primary Sticky Header */}
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -177,9 +231,7 @@ function MainApp() {
         onGlobalSearch={handleGlobalSearch}
       />
 
-      {/* Main Layout Container */}
       <div className="flex-1 flex w-full">
-        {/* Sidebar Navigation */}
         <Sidebar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -187,13 +239,17 @@ function MainApp() {
           closeMobileSidebar={() => setSidebarOpen(false)}
         />
 
-        {/* Main Content View Container */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden">
-          {renderTabContent()}
+          <ProtectedRoute
+            role={currentUser?.role}
+            moduleId={activeTab as AppModuleId}
+            onFallbackToDashboard={() => setActiveTab('Dashboard')}
+          >
+            {renderTabContent()}
+          </ProtectedRoute>
         </main>
       </div>
 
-      {/* AI Intelligence Floating Assistant Modal */}
       <AIAssistantModal
         isOpen={aiAssistantOpen}
         onClose={() => setAIAssistantOpen(false)}
@@ -211,4 +267,3 @@ export default function App() {
     </ToastProvider>
   );
 }
-

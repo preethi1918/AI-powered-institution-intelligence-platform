@@ -44,7 +44,15 @@ import {
   initialAccreditationEvidence,
 } from '../data/seedData';
 import { generateAutomatedInsights } from '../services/aiService';
-import { isFirebaseConfigured } from '../lib/firebase';
+import { auth, db, isFirebaseConfigured } from '../lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import {
+  authenticateWithEmail,
+  logoutSession,
+  registerUserAccount,
+  RegisterInput,
+} from '../services/authService';
 import {
   COLLECTIONS,
   removeDocument,
@@ -58,8 +66,11 @@ interface AppContextType {
   setCurrentUser: (user: User | null) => void;
   switchRole: (role: UserRole) => void;
   isAuthenticated: boolean;
+  authLoading: boolean;
   login: (email: string) => boolean;
-  logout: () => void;
+  loginWithCredentials: (email: string, password: string) => Promise<User>;
+  registerUser: (input: RegisterInput) => Promise<User>;
+  logout: () => Promise<void>;
   firebaseEnabled: boolean;
   isSyncingData: boolean;
   syncError: string | null;
@@ -134,10 +145,12 @@ const STORAGE_KEY = 'ai_iip_app_state_v2';
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    if (isFirebaseConfigured) return null;
     const savedUser = localStorage.getItem('ai_iip_user');
     return savedUser ? JSON.parse(savedUser) : demoUsers[0];
   });
 
+  const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
   const [isSyncingData, setIsSyncingData] = useState<boolean>(false);
   const [syncError, setSyncError] = useState<string | null>(null);
 
@@ -164,6 +177,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(initialAuditLogs);
   const [reports, setReports] = useState<ReportConfig[]>([]);
+
+  // Firebase Auth Session Listener
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth || !db) {
+      setAuthLoading(false);
+      return;
+    }
+
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setCurrentUser(null);
+        localStorage.removeItem('ai_iip_user');
+        setAuthLoading(false);
+        return;
+      }
+
+      try {
+        const ref = doc(db!, COLLECTIONS.USERS, fbUser.uid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const profile = { ...(snap.data() as User), id: fbUser.uid, uid: fbUser.uid };
+          setCurrentUser(profile);
+        } else {
+          const newProfile: User = {
+            id: fbUser.uid,
+            uid: fbUser.uid,
+            name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Institutional User',
+            email: fbUser.email || '',
+            role: 'student',
+            avatar:
+              fbUser.photoURL ||
+              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+            status: 'Active',
+            createdAt: new Date().toISOString(),
+          };
+          await setDoc(ref, newProfile);
+          setCurrentUser(newProfile);
+        }
+      } catch (err) {
+        console.error('Failed to resolve user profile:', err);
+      } finally {
+        setAuthLoading(false);
+      }
+    });
+
+    return () => unsub();
+  }, []);
 
   // LocalStorage sync on mount when Firebase is not configured
   useEffect(() => {
@@ -392,6 +452,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const switchRole = (role: UserRole) => {
+    if (isFirebaseConfigured) return;
     const matchedUser = demoUsers.find((u) => u.role === role) || {
       id: `custom-${role}`,
       name: `Demo ${role.replace('_', ' ').toUpperCase()}`,
@@ -413,10 +474,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const logout = () => {
+  const loginWithCredentials = async (email: string, password: string): Promise<User> => {
+    const user = await authenticateWithEmail(email, password);
+    setCurrentUser(user);
+    if (!isFirebaseConfigured) {
+      localStorage.setItem('ai_iip_user', JSON.stringify(user));
+    }
+    logAudit('USER_LOGIN', 'Authentication', `User ${user.name} (${user.role}) signed in.`, user);
+    return user;
+  };
+
+  const registerUser = async (input: RegisterInput): Promise<User> => {
+    const user = await registerUserAccount(input);
+    setCurrentUser(user);
+    if (!isFirebaseConfigured) {
+      localStorage.setItem('ai_iip_user', JSON.stringify(user));
+    }
+    logAudit('USER_REGISTER', 'Authentication', `Registered new ${user.role} account for ${user.name}.`, user);
+    return user;
+  };
+
+  const logout = async () => {
     if (currentUser) {
       logAudit('USER_LOGOUT', 'Authentication', `User ${currentUser.name} signed out.`);
     }
+    await logoutSession();
     setCurrentUser(null);
     localStorage.removeItem('ai_iip_user');
   };
@@ -741,7 +823,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentUser,
         switchRole,
         isAuthenticated: !!currentUser,
+        authLoading,
         login,
+        loginWithCredentials,
+        registerUser,
         logout,
         firebaseEnabled: isFirebaseConfigured,
         isSyncingData,

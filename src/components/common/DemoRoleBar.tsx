@@ -14,7 +14,11 @@ const roles: { role: UserRole; label: string; iconBg: string }[] = [
 ];
 
 export const DemoRoleBar: React.FC = () => {
-  const { currentUser, switchRole } = useApp();
+  const { currentUser, switchRole, firebaseEnabled } = useApp();
+
+  if (firebaseEnabled) {
+    return null;
+  }
 
   return (
     <div className="bg-slate-100 text-slate-800 px-4 py-2 text-xs border-b border-slate-200 shadow-xs">
