@@ -9,6 +9,8 @@ export const AchievementManagement: React.FC = () => {
   const { achievements, departments, addAchievement } = useApp();
   const { showToast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedType, setSelectedType] = useState('ALL');
+  const [selectedLevel, setSelectedLevel] = useState('ALL');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -23,12 +25,15 @@ export const AchievementManagement: React.FC = () => {
     level: 'National' as AchievementLevel
   });
 
-  const filtered = achievements.filter(
-    (a) =>
+  const filtered = achievements.filter((a) => {
+    const matchesSearch =
       a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       a.entityName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.awarder.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+      a.awarder.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesType = selectedType === 'ALL' || a.type === selectedType;
+    const matchesLevel = selectedLevel === 'ALL' || a.level === selectedLevel;
+    return matchesSearch && matchesType && matchesLevel;
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,8 +62,8 @@ export const AchievementManagement: React.FC = () => {
         }
       />
 
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
-        <div className="relative">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -68,6 +73,29 @@ export const AchievementManagement: React.FC = () => {
             className="w-full bg-slate-50 text-slate-900 placeholder-slate-400 text-xs rounded-xl pl-10 pr-4 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none"
           />
         </div>
+        <select
+          value={selectedType}
+          onChange={(e) => setSelectedType(e.target.value)}
+          className="bg-slate-50 text-slate-800 text-xs rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none"
+        >
+          <option value="ALL">All Types</option>
+          <option value="Award">Award</option>
+          <option value="Patent">Patent</option>
+          <option value="Publication">Publication</option>
+          <option value="Certification">Certification</option>
+          <option value="Competition">Competition</option>
+        </select>
+        <select
+          value={selectedLevel}
+          onChange={(e) => setSelectedLevel(e.target.value)}
+          className="bg-slate-50 text-slate-800 text-xs rounded-xl px-3 py-2 border border-slate-200 focus:bg-white focus:border-blue-500 outline-none"
+        >
+          <option value="ALL">All Levels</option>
+          <option value="International">International</option>
+          <option value="National">National</option>
+          <option value="State">State</option>
+          <option value="Institutional">Institutional</option>
+        </select>
       </div>
 
       {filtered.length === 0 ? (

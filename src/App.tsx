@@ -29,6 +29,7 @@ import { ProgramManagement } from './components/programs/ProgramManagement';
 // Activities & Evidence
 import { ActivityManagement } from './components/activities/ActivityManagement';
 import { AchievementManagement } from './components/achievements/AchievementManagement';
+import { EventsManagement } from './components/events/EventsManagement';
 import { EvidenceRepository } from './components/evidence/EvidenceRepository';
 import { VerificationWorkspace } from './components/verification/VerificationWorkspace';
 
@@ -55,6 +56,7 @@ const TAB_TO_SLUG: Record<string, string> = {
   Programs: 'programs',
   Activities: 'activities',
   Achievements: 'achievements',
+  Events: 'events',
   'Evidence Repository': 'repository',
   Verification: 'verification',
   Accreditation: 'accreditation',
@@ -186,6 +188,8 @@ function MainApp() {
         );
       case 'Achievements':
         return <AchievementManagement />;
+      case 'Events':
+        return <EventsManagement />;
       case 'Evidence Repository':
         return (
           <EvidenceRepository

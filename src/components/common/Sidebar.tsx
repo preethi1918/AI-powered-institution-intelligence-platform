@@ -9,6 +9,7 @@ import {
   BookOpen,
   Activity as ActivityIcon,
   Award,
+  Calendar,
   FileText,
   FileCheck2,
   Award as AccreditationIcon,
@@ -79,6 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'Activities', label: 'Activities Workspace', icon: ActivityIcon },
         { id: 'Achievements', label: 'Achievements & Research', icon: Award },
+        { id: 'Events', label: 'Events Calendar', icon: Calendar },
         { id: 'Evidence Repository', label: 'Evidence Repository', icon: FileText },
         {
           id: 'Verification',
