@@ -12,7 +12,12 @@ import {
   ComplianceItem,
   AIInsight,
   NotificationItem,
-  AuditLog
+  AuditLog,
+  DocumentRecord,
+  VerificationRequest,
+  ApprovalStep,
+  InstitutionalEvent,
+  AccreditationEvidenceRecord
 } from '../types';
 
 export const initialInstitution: Institution = {
@@ -91,6 +96,25 @@ export const demoUsers: User[] = [
     role: 'super_admin',
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
     designation: 'Enterprise System Administrator'
+  },
+  {
+    id: 'user-008',
+    name: 'Administrative Officer',
+    email: 'office@nova.edu.in',
+    role: 'admin',
+    avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
+    designation: 'Institutional Admin Officer'
+  },
+  {
+    id: 'user-009',
+    name: 'Aarav Ravichandran',
+    email: 'aarav.r@student.nova.edu.in',
+    role: 'student',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    registerNumber: '1NIT22CS001',
+    avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80',
+    designation: 'B.Tech CSE (3rd Year)'
   }
 ];
 
@@ -908,5 +932,220 @@ export const initialAuditLogs: AuditLog[] = [
     module: 'Report Generator',
     details: 'Generated Institutional Executive Readiness Summary for NAAC Accreditation Steering Committee.',
     timestamp: '2025-08-06T16:45:00Z'
+  }
+];
+
+export const initialDocuments: DocumentRecord[] = [
+  {
+    id: 'doc-001',
+    title: 'Smart India Hackathon 2025 Winner Certificate — Aarav Ravichandran',
+    recordType: 'Certificate',
+    category: 'Hackathon',
+    fileName: 'SIH_2025_Winner_Aarav.pdf',
+    fileSize: '1.4 MB',
+    fileType: 'application/pdf',
+    fileHash: 'sha256-sih2025-aarav-001',
+    fileUrl: 'https://pdfobject.com/pdf/sample.pdf',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    uploadedBy: 'user-009',
+    uploadedByName: 'Aarav Ravichandran',
+    uploadedByRole: 'student',
+    studentId: 'std-101',
+    activityId: 'act-101',
+    accreditationFrameworks: ['NAAC', 'NBA', 'NIRF'],
+    verificationStatus: 'Verified',
+    uploadedAt: '2025-07-14T11:30:00Z'
+  },
+  {
+    id: 'doc-002',
+    title: 'IEEE ICGAI 2025 Conference Indexing & Proceedings Proof',
+    recordType: 'Publication',
+    category: 'Publication',
+    fileName: 'IEEE_ICGAI_2025_Proceedings.pdf',
+    fileSize: '4.2 MB',
+    fileType: 'application/pdf',
+    fileHash: 'sha256-icgai-2025-002',
+    fileUrl: 'https://pdfobject.com/pdf/sample.pdf',
+    departmentId: 'dept-aids',
+    departmentName: 'Artificial Intelligence & Data Science',
+    uploadedBy: 'user-005',
+    uploadedByName: 'Dr. Meenakshi Sundaram',
+    uploadedByRole: 'faculty',
+    activityId: 'act-102',
+    accreditationFrameworks: ['NAAC', 'NBA', 'NIRF'],
+    verificationStatus: 'Verified',
+    uploadedAt: '2025-06-22T16:45:00Z'
+  },
+  {
+    id: 'doc-003',
+    title: 'Unnat Bharat Abhiyan Village Extension Camp Field Report',
+    recordType: 'Institutional Evidence',
+    category: 'Extension',
+    fileName: 'UBA_Village_School_Report.pdf',
+    fileSize: '3.1 MB',
+    fileType: 'application/pdf',
+    fileHash: 'sha256-uba-2025-003',
+    fileUrl: 'https://pdfobject.com/pdf/sample.pdf',
+    departmentId: 'dept-ece',
+    departmentName: 'Electronics & Communication Engineering',
+    uploadedBy: 'fac-003',
+    uploadedByName: 'Dr. Ranganathan Swaminathan',
+    uploadedByRole: 'hod',
+    activityId: 'act-103',
+    accreditationFrameworks: ['NAAC', 'NIRF', 'AISHE'],
+    verificationStatus: 'Pending',
+    uploadedAt: '2025-08-03T09:10:00Z'
+  }
+];
+
+export const initialApprovals: ApprovalStep[] = [
+  {
+    id: 'apr-001',
+    requestId: 'vreq-001',
+    targetId: 'ev-001',
+    targetType: 'evidence',
+    stage: 'Faculty Review',
+    decision: 'Approved',
+    reviewerId: 'fac-004',
+    reviewerName: 'Prof. Shalini Bhat',
+    reviewerRole: 'faculty',
+    comments: 'Participant register and team certificates verified.',
+    timestamp: '2025-07-14T09:00:00Z'
+  },
+  {
+    id: 'apr-002',
+    requestId: 'vreq-001',
+    targetId: 'ev-001',
+    targetType: 'evidence',
+    stage: 'Admin Verification',
+    decision: 'Approved',
+    reviewerId: 'user-003',
+    reviewerName: 'Prof. Sunita Venkataraman',
+    reviewerRole: 'iqac_coordinator',
+    comments: 'Final IQAC sign-off granted for NAAC Criterion 5.',
+    timestamp: '2025-07-15T14:30:00Z'
+  }
+];
+
+export const initialVerificationRequests: VerificationRequest[] = [
+  {
+    id: 'vreq-001',
+    targetId: 'ev-001',
+    targetType: 'evidence',
+    title: 'Smart India Hackathon Complete Event Geo-Tagged Report & Winners List',
+    category: 'Innovation',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    submittedBy: 'user-004',
+    submittedByName: 'Dr. Vikramaditya Kulkarni',
+    submittedByRole: 'hod',
+    currentStage: 'Admin Verification',
+    requiresHodApproval: false,
+    status: 'Verified',
+    resubmissionCount: 0,
+    documentId: 'doc-001',
+    history: initialApprovals,
+    createdAt: '2025-07-13T10:20:00Z',
+    updatedAt: '2025-07-15T14:30:00Z'
+  },
+  {
+    id: 'vreq-002',
+    targetId: 'ev-003',
+    targetType: 'evidence',
+    title: 'Unnat Bharat Abhiyan Village Extension Camp Field Photographs & School Letters',
+    category: 'Extension',
+    departmentId: 'dept-ece',
+    departmentName: 'Electronics & Communication Engineering',
+    submittedBy: 'fac-003',
+    submittedByName: 'Dr. Ranganathan Swaminathan',
+    submittedByRole: 'hod',
+    currentStage: 'Coordinator Approval',
+    requiresHodApproval: true,
+    status: 'Pending',
+    resubmissionCount: 0,
+    documentId: 'doc-003',
+    history: [],
+    createdAt: '2025-08-03T09:10:00Z',
+    updatedAt: '2025-08-03T09:10:00Z'
+  }
+];
+
+export const initialEvents: InstitutionalEvent[] = [
+  {
+    id: 'evt-001',
+    title: 'National Hackathon: Smart India HEI Innovation 2025',
+    category: 'Hackathon',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    organizerName: 'Dr. Vikramaditya Kulkarni',
+    date: '2025-07-12',
+    venue: 'Main Auditorium & Supercomputing Lab',
+    participantsCount: 420,
+    status: 'Completed',
+    description: '36-hour national innovation hackathon with 40 participating institutions.',
+    evidenceId: 'ev-001',
+    createdAt: '2025-07-01T10:00:00Z'
+  },
+  {
+    id: 'evt-002',
+    title: 'Annual Research Colloquium & IPR Workshop 2025',
+    category: 'Workshop',
+    departmentId: 'dept-aids',
+    departmentName: 'Artificial Intelligence & Data Science',
+    organizerName: 'Dr. Meenakshi Sundaram',
+    date: '2025-09-18',
+    venue: 'APJ Abdul Kalam Seminar Hall',
+    participantsCount: 180,
+    status: 'Upcoming',
+    description: 'Faculty & student workshop on patent drafting, Scopus indexing, and AI research ethics.',
+    createdAt: '2025-08-05T10:00:00Z'
+  }
+];
+
+export const initialAccreditationEvidence: AccreditationEvidenceRecord[] = [
+  {
+    id: 'acce-001',
+    framework: 'NAAC',
+    criterionId: 'naac-3',
+    criterionCode: 'Criterion 3',
+    title: 'IEEE ICGAI 2025 Conference Proceedings & Indexing Certificate',
+    departmentId: 'dept-aids',
+    departmentName: 'Artificial Intelligence & Data Science',
+    documentId: 'doc-002',
+    evidenceId: 'ev-002',
+    status: 'Verified',
+    mappedBy: 'Prof. Sunita Venkataraman',
+    mappedAt: '2025-06-25T11:00:00Z',
+    notes: 'Supports Criterion 3.4 Research Publications & Awards.'
+  },
+  {
+    id: 'acce-002',
+    framework: 'NAAC',
+    criterionId: 'naac-5',
+    criterionCode: 'Criterion 5',
+    title: 'Smart India Hackathon 2025 Winners & Geo-Tagged Report',
+    departmentId: 'dept-cse',
+    departmentName: 'Computer Science & Engineering',
+    documentId: 'doc-001',
+    evidenceId: 'ev-001',
+    status: 'Verified',
+    mappedBy: 'Prof. Sunita Venkataraman',
+    mappedAt: '2025-07-15T14:30:00Z',
+    notes: 'Supports Criterion 5.3 Student Participation and Activities.'
+  },
+  {
+    id: 'acce-003',
+    framework: 'NIRF',
+    criterionId: 'nirf-1',
+    criterionCode: 'TLR',
+    title: 'Corporate Placement Conclave Participation Log',
+    departmentId: 'dept-mba',
+    departmentName: 'Management Studies',
+    evidenceId: 'ev-004',
+    status: 'Verified',
+    mappedBy: 'Col. Suresh Kumar (Retd)',
+    mappedAt: '2025-07-30T15:00:00Z',
+    notes: 'Mapped to NIRF Graduation Outcomes & Placement readiness.'
   }
 ];
