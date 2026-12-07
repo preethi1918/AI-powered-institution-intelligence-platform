@@ -902,6 +902,65 @@ export const initialCriteriaMetrics: CriterionMetric[] = [
     status: 'At Risk',
     lastUpdated: '2025-08-04',
     description: 'Combined Metric for Publications (Scopus/Web of Science), Citations, Patents, and Sponsored Research Footprint.'
+  },
+  // AISHE Metrics
+  {
+    id: 'aishe-1',
+    framework: 'AISHE',
+    criterionCode: 'DCF-II Enrollment',
+    criterionTitle: 'Student Enrollment, Programme Intake & Category Demographics',
+    targetScore: 100,
+    currentScore: 94,
+    requiredEvidenceCount: 14,
+    availableEvidenceCount: 13,
+    verifiedEvidenceCount: 12,
+    status: 'On Track',
+    lastUpdated: '2025-08-02',
+    description: 'Annual AISHE Data Capture Format-II covering UG/PG admissions, gender parity, and faculty count.'
+  },
+  {
+    id: 'aishe-2',
+    framework: 'AISHE',
+    criterionCode: 'DCF-II Faculty',
+    criterionTitle: 'Teaching & Non-Teaching Staff Qualifications Register',
+    targetScore: 100,
+    currentScore: 91,
+    requiredEvidenceCount: 10,
+    availableEvidenceCount: 9,
+    verifiedEvidenceCount: 8,
+    status: 'On Track',
+    lastUpdated: '2025-08-04',
+    description: 'Verified PhD, M.Tech, and sanctioned post records for annual AISHE portal upload.'
+  },
+  // AICTE Metrics
+  {
+    id: 'aicte-1',
+    framework: 'AICTE',
+    criterionCode: 'EOA Mandatory',
+    criterionTitle: 'Extension of Approval (EOA) & Mandatory Disclosure',
+    targetScore: 100,
+    currentScore: 90,
+    requiredEvidenceCount: 16,
+    availableEvidenceCount: 14,
+    verifiedEvidenceCount: 13,
+    status: 'On Track',
+    lastUpdated: '2025-08-03',
+    description: 'Faculty-Student Ratio, laboratory infrastructure, anti-ragging compliance, and public mandatory disclosure.'
+  },
+  // UGC Metrics
+  {
+    id: 'ugc-1',
+    framework: 'UGC',
+    criterionCode: 'UGC Autonomous',
+    criterionTitle: 'Autonomous Governance, BoS & Academic Council Compliance',
+    targetScore: 100,
+    currentScore: 96,
+    requiredEvidenceCount: 12,
+    availableEvidenceCount: 12,
+    verifiedEvidenceCount: 11,
+    status: 'Completed',
+    lastUpdated: '2025-08-05',
+    description: 'Board of Studies minutes, Academic Council approvals, examination reforms, and grievance redressal logs.'
   }
 ];
 
