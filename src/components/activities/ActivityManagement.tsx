@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
 import { canPerformAction } from '../../config/rbac';
-import { uploadInstitutionalFile } from '../../services/storageService';
 import { Activity, ActivityCategory, ActivityStatus, AchievementLevel } from '../../types';
 import { PageHeader, EmptyState } from '../common/UIPrimitives';
 import {
@@ -16,8 +15,8 @@ import {
   MapPin,
   Users,
   FileCheck2,
-  FileUp,
   RotateCcw,
+  Lock,
 } from 'lucide-react';
 
 const categories: ActivityCategory[] = [
@@ -67,12 +66,11 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
     activities,
     departments,
     faculty,
+    documents,
     currentUser,
     addActivity,
     updateActivity,
     deleteActivity,
-    uploadEvidence,
-    addDocumentRecord,
   } = useApp();
   const { showToast } = useToast();
 
@@ -87,13 +85,13 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
 
   const [localModalOpen, setLocalModalOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
-  const [supportingFile, setSupportingFile] = useState<File | null>(null);
+  const [selectedSampleDocId, setSelectedSampleDocId] = useState<string>('');
 
   const showModal = isAddModalOpen || localModalOpen;
   const closeModal = () => {
     if (setIsAddModalOpen) setIsAddModalOpen(false);
     setLocalModalOpen(false);
-    setSupportingFile(null);
+    setSelectedSampleDocId('');
   };
 
   const [formData, setFormData] = useState({
@@ -146,7 +144,7 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
 
   const handleOpenAdd = () => {
     setEditingActivity(null);
-    setSupportingFile(null);
+    setSelectedSampleDocId('');
     setFormData({
       title: '',
       category: isStudent ? 'Certification' : 'Workshop',
@@ -170,7 +168,7 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
 
   const handleOpenEdit = (act: Activity, isResubmit = false) => {
     setEditingActivity(act);
-    setSupportingFile(null);
+    setSelectedSampleDocId(act.documentId || '');
     setFormData({
       title: act.title,
       category: act.category,
@@ -192,7 +190,7 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
     setLocalModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const dept = departments.find((d) => d.id === formData.departmentId);
     const coord = faculty.find((f) => f.id === formData.coordinatorId);
@@ -204,60 +202,7 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
       formData.level === 'International' ||
       formData.level === 'National';
 
-    let attachedDocId = editingActivity?.documentId;
-
-    if (supportingFile) {
-      try {
-        const uploaded = await uploadInstitutionalFile(
-          supportingFile,
-          currentUser?.id || 'anon-user'
-        );
-        const docRec = addDocumentRecord({
-          title: `${formData.title} — Supporting Document`,
-          recordType: formData.category === 'Certification' ? 'Certificate' : 'Activity Proof',
-          category: formData.category,
-          fileName: supportingFile.name,
-          fileSize: uploaded.fileSizeFormatted,
-          fileType: uploaded.fileType,
-          fileHash: uploaded.fileHash,
-          storagePath: uploaded.storagePath,
-          fileUrl: uploaded.fileUrl,
-          departmentId: formData.departmentId,
-          departmentName: dept?.name || 'Computer Science & Engineering',
-          uploadedBy: currentUser?.id || 'usr-1',
-          uploadedByName: currentUser?.name || 'Submitter',
-          uploadedByRole: currentUser?.role || 'student',
-          studentId: isStudent ? currentUser?.id : undefined,
-          accreditationFrameworks: ['NAAC', 'NBA'],
-          verificationStatus: 'Pending',
-        });
-        attachedDocId = docRec.id;
-
-        uploadEvidence({
-          title: `${formData.title} — Evidence`,
-          activityTitle: formData.title,
-          category: formData.category,
-          fileUrl: uploaded.fileUrl,
-          fileName: supportingFile.name,
-          fileSize: uploaded.fileSizeFormatted,
-          fileType: uploaded.fileType,
-          uploadedBy: currentUser?.id || 'usr-1',
-          uploadedByName: currentUser?.name || 'Submitter',
-          uploadedByRole: currentUser?.role.toUpperCase() || 'STUDENT',
-          departmentId: formData.departmentId,
-          departmentName: dept?.name || 'Computer Science & Engineering',
-          verificationStatus: 'Pending',
-          accreditationFrameworks: ['NAAC', 'NBA', 'NIRF'],
-        });
-      } catch (err: any) {
-        showToast({
-          title: 'Supporting file upload failed',
-          description: err?.message || 'Unable to process file.',
-          type: 'error',
-        });
-        return;
-      }
-    }
+    const attachedDocId = selectedSampleDocId || editingActivity?.documentId;
 
     if (editingActivity) {
       updateActivity({
@@ -286,9 +231,7 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
       });
       showToast({
         title: 'Activity submitted for verification',
-        description: supportingFile
-          ? `${formData.title} (with ${supportingFile.name})`
-          : formData.title,
+        description: formData.title,
         type: 'success',
       });
     }
@@ -728,28 +671,28 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
                 />
               </div>
 
-              {/* Supporting Document Upload */}
-              <div className="p-3.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl space-y-2">
-                <label className="block font-semibold text-slate-700">
-                  Attach Supporting Certificate / Proof (PDF, PNG, JPG)
-                </label>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-500 truncate">
-                    {supportingFile
-                      ? `Selected: ${supportingFile.name}`
-                      : 'Optional now, recommended for verification'}
-                  </span>
-                  <label className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold rounded-lg border border-blue-200 cursor-pointer inline-flex items-center gap-1.5">
-                    <FileUp className="w-3.5 h-3.5" />
-                    Choose File
-                    <input
-                      type="file"
-                      accept=".pdf,.png,.jpg,.jpeg"
-                      className="hidden"
-                      onChange={(e) => setSupportingFile(e.target.files?.[0] || null)}
-                    />
+              {/* Link Sample Document (Cloud Upload Disabled in Demo) */}
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-semibold text-slate-700">
+                    Link Sample Supporting Document
                   </label>
+                  <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 flex items-center gap-1">
+                    <Lock className="w-3 h-3" /> Cloud Upload Disabled
+                  </span>
                 </div>
+                <select
+                  value={selectedSampleDocId}
+                  onChange={(e) => setSelectedSampleDocId(e.target.value)}
+                  className="w-full bg-white text-slate-900 rounded-xl px-3 py-2 border border-slate-200 outline-none"
+                >
+                  <option value="">-- Optional: Link a sample repository document --</option>
+                  {documents.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.title} ({d.fileName})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <label className="flex items-center gap-2 text-slate-700 cursor-pointer">

@@ -1,26 +1,28 @@
 import { DocumentIntelligenceAnalysis, DocumentRecord, User } from '../types';
-import { buildAuthHeaders } from './authService';
-import { fileToDataUrl } from './storageService';
+import { buildDemoContextHeaders } from './dataService';
 
 export async function runDocumentIntelligence(params: {
-  file?: File | null;
   document?: DocumentRecord;
+  titleOverride?: string;
+  fileNameOverride?: string;
   rawTextHint?: string;
   existingDocuments: DocumentRecord[];
   currentUser: User | null;
 }): Promise<DocumentIntelligenceAnalysis> {
-  const { file, document, rawTextHint, existingDocuments, currentUser } = params;
+  const {
+    document,
+    titleOverride,
+    fileNameOverride,
+    rawTextHint,
+    existingDocuments,
+    currentUser,
+  } = params;
 
-  const title = document?.title || file?.name.replace(/\.[^/.]+$/, '') || 'Institutional Document';
-  const fileName = document?.fileName || file?.name || 'document.pdf';
-  const fileType = document?.fileType || file?.type || 'application/pdf';
-  const category = document?.category || 'Certificate';
+  const title = titleOverride || document?.title || 'Sample Institutional Document';
+  const fileName = fileNameOverride || document?.fileName || 'sample_certificate.pdf';
+  const fileType = document?.fileType || 'application/pdf';
+  const category = document?.category || 'Certification';
   const fileHash = document?.fileHash;
-
-  let base64Data: string | undefined;
-  if (file && file.size <= 8 * 1024 * 1024) {
-    base64Data = await fileToDataUrl(file);
-  }
 
   const existingSummaries = existingDocuments
     .filter((d) => d.id !== document?.id)
@@ -32,12 +34,12 @@ export async function runDocumentIntelligence(params: {
       certificateId: d.intelligence?.extractedFields?.certificateId,
     }));
 
-  const authHeaders = await buildAuthHeaders(currentUser);
+  const demoHeaders = buildDemoContextHeaders(currentUser);
   const response = await fetch('/api/documents/analyze', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...authHeaders,
+      ...demoHeaders,
     },
     body: JSON.stringify({
       title,
@@ -45,7 +47,6 @@ export async function runDocumentIntelligence(params: {
       fileType,
       category,
       fileHash,
-      base64Data,
       rawTextHint,
       existingDocuments: existingSummaries,
     }),

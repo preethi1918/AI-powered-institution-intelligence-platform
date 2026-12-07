@@ -33,13 +33,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGoToLogin, onEnterDe
               onClick={onEnterDemo}
               className="px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-full border border-blue-200 transition-all"
             >
-              Explore Live Prototype
+              Launch Quick Demo
             </button>
             <button
               onClick={onGoToLogin}
               className="px-5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-blue-700 to-indigo-600 hover:from-blue-800 hover:to-indigo-700 rounded-full shadow-sm hover:shadow transition-all"
             >
-              Sign In to Portal
+              Select Demo Role
             </button>
           </div>
         </div>
@@ -71,19 +71,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGoToLogin, onEnterDe
 
             <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-4">
               <button
-                onClick={onEnterDemo}
+                onClick={onGoToLogin}
                 className="px-6 py-3 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-full shadow-md shadow-blue-500/20 flex items-center gap-2 group transition-all"
               >
-                Launch Institutional Demo
+                Choose Demo Role (No Login Required)
                 <ArrowRight className="w-4 h-4 text-white group-hover:translate-x-1 transition-transform" />
               </button>
               <button
-                onClick={onGoToLogin}
+                onClick={onEnterDemo}
                 className="px-6 py-3 text-sm font-semibold text-slate-800 bg-white hover:bg-slate-100 rounded-full border border-slate-200 shadow-xs transition-all"
               >
-                Institutional Portal Login
+                Enter as Administrator
               </button>
             </div>
+            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 max-w-2xl mx-auto lg:mx-0">
+              Demonstration environment only: no passwords or Firebase authentication required. Changes are stored locally in your browser (`localStorage`), not shared across devices, and may be cleared anytime.
+            </p>
 
             {/* Quick Metrics */}
             <div className="pt-8 border-t border-slate-200 grid grid-cols-3 gap-4 text-center lg:text-left">

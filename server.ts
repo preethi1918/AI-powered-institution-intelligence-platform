@@ -1,7 +1,6 @@
 import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI } from '@google/genai';
 import { serverConfig } from './server/config/env.js';
 import {
   corsMiddleware,
@@ -18,6 +17,7 @@ import {
 import { analyzeInstitutionalDocument } from './server/services/documentIntelligence.js';
 import { generateInstitutionalAIResponse } from './server/services/aiAssistant.js';
 import { STAGE_ALLOWED_ROLES } from './src/services/approvalWorkflow.js';
+import { getAdminDb } from './server/lib/firebaseAdmin.js';
 import type { ApprovalStage } from './src/types.js';
 
 async function startServer() {
@@ -28,37 +28,34 @@ async function startServer() {
   app.use(requestIdMiddleware);
   app.use(securityHeadersMiddleware);
   app.use(corsMiddleware);
-  app.use(express.json({ limit: '15mb' }));
+  app.use(express.json({ limit: '10mb' }));
   app.use('/api', createApiRateLimiter({ windowMs: 60_000, maxRequests: 120 }));
-
-  const getAiClient = () => {
-    if (!serverConfig.geminiApiKey) {
-      return null;
-    }
-    return new GoogleGenAI({ apiKey: serverConfig.geminiApiKey });
-  };
 
   // Health Check Endpoint
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
       app: 'AI-Powered Institutional Intelligence Platform',
+      mode: 'demo',
       environment: serverConfig.nodeEnv,
       timestamp: new Date().toISOString(),
       services: {
         geminiConfigured: serverConfig.isGeminiConfigured,
-        firebaseAdminConfigured: serverConfig.isFirebaseAdminConfigured,
-        firebaseClientConfigured: serverConfig.isFirebaseClientConfigured,
+        serverFirestoreConfigured: Boolean(getAdminDb()),
       },
     });
   });
 
-  // Verified Session Identity Endpoint
-  app.get('/api/auth/me', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
-    res.json({ actor: req.actor });
+  // Demo Session Context Endpoint
+  app.get('/api/session/demo', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
+    res.json({
+      mode: 'demo',
+      actor: req.actor,
+      disclaimer: 'Demonstration environment only. Role switching is not real authentication.',
+    });
   });
 
-  // Server-Side Approval Stage Authorization Check
+  // Workflow Stage Validation Endpoint
   app.post('/api/approvals/authorize', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
     const { stage, decision, rejectionReason } = req.body || {};
     const validStages = Object.keys(STAGE_ALLOWED_ROLES) as ApprovalStage[];
@@ -68,7 +65,7 @@ async function startServer() {
     const allowed = STAGE_ALLOWED_ROLES[stage as ApprovalStage];
     if (!req.actor || !allowed.includes(req.actor.role)) {
       return res.status(403).json({
-        error: `Role "${req.actor?.role}" is not permitted to perform "${stage}".`,
+        error: `Demo role "${req.actor?.role}" cannot perform "${stage}".`,
       });
     }
     if (decision === 'Rejected' && (!rejectionReason || !String(rejectionReason).trim())) {
@@ -82,7 +79,7 @@ async function startServer() {
     });
   });
 
-  // Document Intelligence & OCR Analysis Endpoint (assists reviewers; never auto-approves)
+  // Document Intelligence & OCR Analysis Endpoint (sample documents & safe local text analysis)
   app.post('/api/documents/analyze', verifyAuthMiddleware, async (req: AuthenticatedRequest, res, next) => {
     try {
       const {
@@ -117,7 +114,7 @@ async function startServer() {
     }
   });
 
-  // Proxy Endpoint for AI Intelligence (protected by server-side auth & RBAC)
+  // Proxy Endpoint for AI Intelligence (Gemini on server with graceful fallback)
   app.post(
     '/api/ai/analyze',
     verifyAuthMiddleware,

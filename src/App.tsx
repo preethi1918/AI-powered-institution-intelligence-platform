@@ -9,11 +9,10 @@ import { Navbar } from './components/common/Navbar';
 import { Sidebar } from './components/common/Sidebar';
 import { LoadingState } from './components/common/UIPrimitives';
 
-// Landing & Auth
+// Landing & Demo Access
 import { LandingPage } from './components/landing/LandingPage';
-import { LoginPage } from './components/auth/LoginPage';
-import { ForgotPasswordModal } from './components/auth/ForgotPasswordModal';
-import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { DemoRoleSelector } from './components/auth/DemoRoleSelector';
+import { RoleViewGuard } from './components/auth/RoleViewGuard';
 
 // Executive / Dashboard
 import { ExecutiveDashboard } from './components/dashboard/ExecutiveDashboard';
@@ -78,18 +77,14 @@ function resolveInitialTab(): string {
 }
 
 function MainApp() {
-  const { isAuthenticated, authLoading, currentUser, firebaseEnabled } = useApp();
+  const { currentUser, isDemoSessionActive, isLoadingData, switchRole } = useApp();
   const [activeTab, setActiveTabState] = useState<string>(resolveInitialTab);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [aiAssistantOpen, setAIAssistantOpen] = useState<boolean>(false);
   const [addActivityModalOpen, setAddActivityModalOpen] = useState<boolean>(false);
   const [uploadEvidenceModalOpen, setUploadEvidenceModalOpen] = useState<boolean>(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState<string>('');
-
-  const [viewMode, setViewMode] = useState<'landing' | 'login' | 'app'>(() =>
-    firebaseEnabled ? 'landing' : 'app'
-  );
-  const [forgotPasswordOpen, setForgotPasswordOpen] = useState<boolean>(false);
+  const [showLanding, setShowLanding] = useState<boolean>(false);
 
   const setActiveTab = (tab: string) => {
     setActiveTabState(tab);
@@ -105,38 +100,34 @@ function MainApp() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  if (authLoading) {
+  if (isLoadingData) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="w-full max-w-md">
-          <LoadingState message="Verifying institutional session..." />
+          <LoadingState message="Loading institutional demo workspace..." />
         </div>
       </div>
     );
   }
 
-  if (viewMode === 'landing' && !isAuthenticated) {
+  if (showLanding && !isDemoSessionActive) {
     return (
       <LandingPage
-        onGoToLogin={() => setViewMode('login')}
-        onEnterDemo={() => setViewMode(firebaseEnabled ? 'login' : 'app')}
+        onGoToLogin={() => setShowLanding(false)}
+        onEnterDemo={() => {
+          switchRole('admin');
+          setShowLanding(false);
+        }}
       />
     );
   }
 
-  if (!isAuthenticated || viewMode === 'login') {
+  if (!isDemoSessionActive || !currentUser) {
     return (
-      <>
-        <LoginPage
-          onSuccess={() => setViewMode('app')}
-          onForgotPassword={() => setForgotPasswordOpen(true)}
-          onBackToLanding={() => setViewMode('landing')}
-        />
-        <ForgotPasswordModal
-          isOpen={forgotPasswordOpen}
-          onClose={() => setForgotPasswordOpen(false)}
-        />
-      </>
+      <DemoRoleSelector
+        onSelectComplete={() => setActiveTab('Dashboard')}
+        onBackToOverview={() => setShowLanding(true)}
+      />
     );
   }
 
@@ -248,13 +239,13 @@ function MainApp() {
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden">
-          <ProtectedRoute
+          <RoleViewGuard
             role={currentUser?.role}
             moduleId={activeTab as AppModuleId}
             onFallbackToDashboard={() => setActiveTab('Dashboard')}
           >
             {renderTabContent()}
-          </ProtectedRoute>
+          </RoleViewGuard>
         </main>
       </div>
 

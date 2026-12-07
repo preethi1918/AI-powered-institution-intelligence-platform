@@ -104,13 +104,25 @@ export const SettingsView: React.FC = () => {
 
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-slate-800 font-semibold">Current Session Role</span>
+                <span className="text-slate-800 font-semibold">Current Demo View</span>
                 <span className="px-2 py-0.5 bg-sky-50 text-sky-800 border border-sky-200 rounded text-[10px] font-bold uppercase">
                   {currentUser?.role.replace('_', ' ')}
                 </span>
               </div>
               <p className="text-slate-600 text-[11px]">
-                Logged in as: <strong className="text-slate-900">{currentUser?.name}</strong> ({currentUser?.email})
+                Viewing as: <strong className="text-slate-900">{currentUser?.name}</strong> ({currentUser?.email}) — password-free demo navigation (not security/auth enforcement).
+              </p>
+            </div>
+
+            <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-amber-900 font-semibold">Cloud Auth & Storage Status</span>
+                <span className="px-2 py-0.5 bg-white text-amber-800 border border-amber-300 rounded text-[10px] font-bold uppercase">
+                  Disabled in Demo
+                </span>
+              </div>
+              <p className="text-amber-800 text-[11px]">
+                Firebase Authentication and Firebase Storage uploads are disabled. Pre-loaded sample institutional documents and local browser storage are active.
               </p>
             </div>
           </div>
@@ -120,14 +132,14 @@ export const SettingsView: React.FC = () => {
         <div className="md:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
             <Database className="w-4 h-4 text-amber-600" />
-            Database & State Management
+            Browser-Local Demo Data & Reset Controls
           </h2>
 
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h3 className="font-semibold text-xs text-amber-900">Reset Demo Database to Factory Seed</h3>
-              <p className="text-xs text-slate-600 mt-1 max-w-xl">
-                Restores the Nova Institute of Technology demo dataset (clears custom added students, faculty, evidence uploads, and compliance changes from LocalStorage).
+              <h3 className="font-semibold text-xs text-amber-900">Reset Browser-Local Demo Data to Factory Seed</h3>
+              <p className="text-xs text-slate-700 mt-1 max-w-xl">
+                Demo records are saved only in this browser&apos;s <code>localStorage</code> (not shared across users or devices, and may be lost if browser storage is cleared). Resetting restores the Nova Institute of Technology seed dataset.
               </p>
             </div>
 

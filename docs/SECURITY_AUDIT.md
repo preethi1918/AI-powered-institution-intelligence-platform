@@ -1,24 +1,22 @@
-# Security Audit Checklist — AI-Powered Institutional Intelligence Platform
+# Security & Demo Boundaries Audit — AI-Powered Institutional Intelligence Platform
 
 ## 1. Secrets & Environment Hygiene
-- All private credentials (`GEMINI_API_KEY`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`) are strictly server-side in `server/config/env.ts` and are never prefixed with `VITE_` or exposed in the client bundle.
+- `GEMINI_API_KEY` and any optional Firebase Admin credentials are strictly server-side in `server/config/env.ts` and are never prefixed with `VITE_` or exposed in the client bundle.
 - `.gitignore` excludes `.env*` while keeping `.env.example` committed with placeholder values only.
-- `/api/health` exposes only boolean configuration readiness flags (`geminiConfigured`, `firebaseAdminConfigured`, `firebaseClientConfigured`), never secret values.
+- `/api/health` exposes only boolean configuration readiness flags (`geminiConfigured`, `serverFirestoreConfigured`), never secret values.
 
-## 2. Authentication & Server-Side RBAC
-- `server/middleware/auth.ts` verifies Firebase ID tokens via `firebase-admin/auth` (`verifyIdToken`) when configured and reads the authoritative role from Firestore `users/{uid}` instead of trusting client claims.
-- `requireRoles(...)` enforces role authorization on `/api/ai/analyze`.
-- `/api/approvals/authorize` enforces stage-specific role permissions (`Faculty Review`, `Coordinator Approval`, `HOD Approval`, `Admin Verification`).
-- Self-registration (`src/services/authService.ts` and `firestore.rules`) restricts user-created profiles to `student` or `faculty` roles and blocks self-escalation on updates.
+## 2. Demonstration Role Selection Boundary
+- Firebase Authentication has been removed; access uses a password-free **Demo Role-Selection Screen** (`src/components/auth/DemoRoleSelector.tsx`).
+- Demo role selection (`X-Demo-*` headers parsed by `server/middleware/auth.ts`) is **for demonstration and workflow preview only** and is explicitly labeled as **not** providing real authentication or authorization security.
+- Institutional changes in demo mode persist only in browser `localStorage` (`src/services/dataService.ts`), are not shared across users or devices, and may be lost if browser storage is cleared.
 
-## 3. Firestore & Storage Security Rules
-- `firestore.rules` defines access controls for all collections (`users`, `students`, `faculty`, `departments`, `activities`, `documents`, `verificationRequests`, `approvals`, `events`, `accreditationEvidence`, `notifications`, `auditLogs`, `programs`, `achievements`, `complianceItems`, `criteriaMetrics`, `reports`).
-- `approvals` and `auditLogs` are append-only (`allow update, delete: if false`).
-- `storage.rules` restricts uploads to authenticated users matching `request.auth.uid == userId`, validates MIME types (`application/pdf`, `image/*`, Word documents), and enforces a 25 MB size ceiling.
+## 3. Cloud Storage & Firestore Lockdown
+- Firebase Storage client SDK, `storageService.ts`, and `storage.rules` have been removed; cloud file upload UI is disabled and labeled (`Cloud Upload Disabled (Demo)`).
+- `firestore.rules` is locked down (`allow read, write: if false;`) so direct client reads/writes are never permitted without authentication.
 
 ## 4. AI Governance & Data Minimization
-- `server/services/aiAssistant.ts` (`sanitizeContextForRole`) strips confidential PII and scopes data to `departmentId` for `hod`/`faculty` callers before sending context to Gemini.
-- `server/services/documentIntelligence.ts` strictly assists human reviewers and never grants official verification or approval automatically.
+- `server/services/aiAssistant.ts` (`sanitizeContextForRole`) strips confidential PII and scopes data to `departmentId` for `hod`/`faculty` demo callers before sending context to Gemini or fallback handlers.
+- `server/services/documentIntelligence.ts` inspects pre-loaded sample documents or local text snippets to assist human reviewers and never grants official verification or approval automatically.
 
 ## 5. HTTP Hardening & Rate Limiting
 - `server/middleware/security.ts` sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, HSTS in production, CORS origin allowlisting, request IDs, and API rate limiting (`120 req/min` per IP/route).

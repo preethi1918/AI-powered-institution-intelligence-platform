@@ -9,7 +9,7 @@ import {
 } from '../server/middleware/security.ts';
 import { verifyAuthMiddleware, requireRoles, type AuthenticatedRequest } from '../server/middleware/auth.ts';
 import { analyzeInstitutionalDocument } from '../server/services/documentIntelligence.ts';
-import { sanitizeContextForRole } from '../server/services/aiAssistant.ts';
+import { generateInstitutionalAIResponse, sanitizeContextForRole } from '../server/services/aiAssistant.ts';
 import { STAGE_ALLOWED_ROLES } from '../src/services/approvalWorkflow.ts';
 import type { ApprovalStage } from '../src/types.ts';
 
@@ -21,20 +21,34 @@ function createTestServer() {
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', app: 'AI-IIP' });
+    res.json({
+      status: 'ok',
+      app: 'AI-Powered Institutional Intelligence Platform',
+      mode: 'demo',
+    });
   });
 
-  app.get('/api/auth/me', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
-    res.json({ actor: req.actor });
+  app.get('/api/session/demo', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
+    res.json({
+      mode: 'demo',
+      actor: req.actor,
+      disclaimer: 'Demonstration environment only. Role switching is not real authentication.',
+    });
   });
 
   app.post(
     '/api/ai/analyze',
     verifyAuthMiddleware,
     requireRoles(['super_admin', 'principal', 'admin', 'hod', 'faculty']),
-    (req: AuthenticatedRequest, res) => {
-      const { scopeLabel, sanitized } = sanitizeContextForRole(req.actor!, req.body.context);
-      res.json({ source: 'fallback', scopeLabel, sanitized });
+    async (req: AuthenticatedRequest, res) => {
+      const { prompt, context } = req.body || {};
+      const { scopeLabel, sanitized } = sanitizeContextForRole(req.actor!, context || {});
+      const result = await generateInstitutionalAIResponse({
+        actor: req.actor!,
+        prompt: prompt || 'Summarize readiness',
+        context: context || {},
+      });
+      res.json({ ...result, scopeLabel, sanitized });
     }
   );
 
@@ -64,11 +78,22 @@ test('API security headers, RBAC enforcement, AI context sanitization, and docum
   const baseUrl = `http://127.0.0.1:${addr.port}`;
 
   try {
-    // 1. Health & Security Headers
+    // 1. Health, Demo Session & Security Headers
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
     assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(healthRes.headers.get('x-frame-options'), 'SAMEORIGIN');
+    const healthBody = await healthRes.json();
+    assert.equal(healthBody.mode, 'demo');
+
+    const sessionRes = await fetch(`${baseUrl}/api/session/demo`, {
+      headers: { 'X-Demo-Role': 'faculty' },
+    });
+    assert.equal(sessionRes.status, 200);
+    const sessionBody = await sessionRes.json();
+    assert.equal(sessionBody.mode, 'demo');
+    assert.equal(sessionBody.actor.role, 'faculty');
+    assert.equal(sessionBody.actor.authSource, 'demo');
 
     // 2. Student blocked from AI Institutional Query (403)
     const studentAiRes = await fetch(`${baseUrl}/api/ai/analyze`, {
@@ -102,6 +127,8 @@ test('API security headers, RBAC enforcement, AI context sanitization, and docum
     assert.equal(hodBody.sanitized.departmentBreakdown.length, 1);
     assert.equal(hodBody.sanitized.departmentBreakdown[0].id, 'dept-cse');
     assert.equal(hodBody.sanitized.complianceItems.length, 0);
+    assert.equal(hodBody.source, 'fallback');
+    assert.ok(typeof hodBody.message === 'string' && hodBody.message.length > 0);
 
     // 4. Document Intelligence detects duplicate hash
     const docRes = await fetch(`${baseUrl}/api/documents/analyze`, {

@@ -117,15 +117,16 @@ export async function generateInstitutionalAIResponse(params: {
     };
   }
 
-  const ai = new GoogleGenAI({ apiKey: serverConfig.geminiApiKey });
-  const result = await ai.models.generateContent({
-    model: serverConfig.geminiModel,
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          {
-            text: `You are the AI Institutional Intelligence Assistant for an Indian Higher Education Institution (HEI).
+  try {
+    const ai = new GoogleGenAI({ apiKey: serverConfig.geminiApiKey });
+    const result = await ai.models.generateContent({
+      model: serverConfig.geminiModel,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `You are the AI Institutional Intelligence Assistant for an Indian Higher Education Institution (HEI).
 Authorized Caller Role: ${actor.role}
 Authorized Data Scope: ${scopeLabel}
 
@@ -139,15 +140,23 @@ Authorized Context Data:
 ${JSON.stringify(sanitized, null, 2)}
 
 User Question: ${prompt}`,
-          },
-        ],
-      },
-    ],
-  });
+            },
+          ],
+        },
+      ],
+    });
 
-  return {
-    source: 'gemini',
-    scopeLabel,
-    response: result.text || 'Unable to generate response.',
-  };
+    return {
+      source: 'gemini',
+      scopeLabel,
+      response: result.text || 'Unable to generate response.',
+    };
+  } catch (error) {
+    console.warn('Gemini request failed; falling back to local analytical engine:', error);
+    return {
+      source: 'fallback',
+      scopeLabel,
+      message: 'Live Gemini service temporarily unavailable. Using live data analytical engine.',
+    };
+  }
 }

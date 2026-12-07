@@ -14,7 +14,6 @@ export interface ServerConfig {
   firebasePrivateKey: string | null;
   firebaseServiceAccountJson: string | null;
   isFirebaseAdminConfigured: boolean;
-  isFirebaseClientConfigured: boolean;
   isGeminiConfigured: boolean;
 }
 
@@ -26,7 +25,9 @@ function cleanEnvValue(value: string | undefined): string | null {
     trimmed === 'MY_GEMINI_API_KEY' ||
     trimmed === 'MY_APP_URL' ||
     trimmed.startsWith('your_') ||
-    trimmed.includes('your-project-id')
+    trimmed.includes('your-project-id') ||
+    trimmed.includes('YOUR_PRIVATE_KEY_HERE') ||
+    trimmed.includes('firebase-adminsdk-xxxxx')
   ) {
     return null;
   }
@@ -52,9 +53,7 @@ export function loadServerConfig(): ServerConfig {
   const geminiApiKey = cleanEnvValue(process.env.GEMINI_API_KEY);
   const geminiModel = cleanEnvValue(process.env.GEMINI_MODEL) || 'gemini-2.5-flash';
 
-  const firebaseProjectId =
-    cleanEnvValue(process.env.FIREBASE_PROJECT_ID) ||
-    cleanEnvValue(process.env.VITE_FIREBASE_PROJECT_ID);
+  const firebaseProjectId = cleanEnvValue(process.env.FIREBASE_PROJECT_ID);
   const firebaseClientEmail = cleanEnvValue(process.env.FIREBASE_CLIENT_EMAIL);
   const rawPrivateKey = cleanEnvValue(process.env.FIREBASE_PRIVATE_KEY);
   const firebasePrivateKey = rawPrivateKey ? rawPrivateKey.replace(/\\n/g, '\n') : null;
@@ -62,11 +61,6 @@ export function loadServerConfig(): ServerConfig {
 
   const isFirebaseAdminConfigured = Boolean(
     firebaseServiceAccountJson || (firebaseProjectId && firebaseClientEmail && firebasePrivateKey)
-  );
-
-  const isFirebaseClientConfigured = Boolean(
-    cleanEnvValue(process.env.VITE_FIREBASE_API_KEY) &&
-      cleanEnvValue(process.env.VITE_FIREBASE_PROJECT_ID)
   );
 
   return {
@@ -81,7 +75,6 @@ export function loadServerConfig(): ServerConfig {
     firebasePrivateKey,
     firebaseServiceAccountJson,
     isFirebaseAdminConfigured,
-    isFirebaseClientConfigured,
     isGeminiConfigured: Boolean(geminiApiKey),
   };
 }

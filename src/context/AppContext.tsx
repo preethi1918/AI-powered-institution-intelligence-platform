@@ -22,59 +22,25 @@ import {
   InstitutionalEvent,
   AccreditationEvidenceRecord,
 } from '../types';
-import {
-  initialInstitution,
-  demoUsers,
-  initialDepartments,
-  initialPrograms,
-  initialStudents,
-  initialFaculty,
-  initialActivities,
-  initialAchievements,
-  initialEvidence,
-  initialCriteriaMetrics,
-  initialComplianceItems,
-  initialAIInsights,
-  initialNotifications,
-  initialAuditLogs,
-  initialDocuments,
-  initialVerificationRequests,
-  initialApprovals,
-  initialEvents,
-  initialAccreditationEvidence,
-} from '../data/seedData';
+import { demoUsers } from '../data/seedData';
 import { generateAutomatedInsights } from '../services/aiService';
-import { auth, db, isFirebaseConfigured } from '../lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
 import {
-  authenticateWithEmail,
-  logoutSession,
-  registerUserAccount,
-  RegisterInput,
-} from '../services/authService';
-import {
-  COLLECTIONS,
-  removeDocument,
-  seedCollectionIfEmpty,
-  subscribeToCollection,
-  upsertDocument,
-} from '../services/firestoreService';
+  clearDemoDataset,
+  DEMO_USER_STORAGE_KEY,
+  getSeedDataset,
+  loadDemoDataset,
+  saveDemoDataset,
+} from '../services/dataService';
 import { getNextApprovalStage, canRoleReviewStage } from '../services/approvalWorkflow';
 
 interface AppContextType {
   currentUser: User | null;
   setCurrentUser: (user: User | null) => void;
   switchRole: (role: UserRole) => void;
-  isAuthenticated: boolean;
-  authLoading: boolean;
-  login: (email: string) => boolean;
-  loginWithCredentials: (email: string, password: string) => Promise<User>;
-  registerUser: (input: RegisterInput) => Promise<User>;
-  logout: () => Promise<void>;
-  firebaseEnabled: boolean;
-  isSyncingData: boolean;
-  syncError: string | null;
+  exitDemoSession: () => void;
+  isDemoSessionActive: boolean;
+  isLoadingData: boolean;
+  storageWarning: string | null;
 
   institution: Institution;
   departments: Department[];
@@ -119,7 +85,6 @@ interface AppContextType {
   updateEvent: (eventData: InstitutionalEvent) => void;
   deleteEvent: (id: string) => void;
 
-  uploadEvidence: (evidenceData: Omit<Evidence, 'id' | 'uploadedAt'>) => void;
   verifyEvidence: (evidenceId: string, status: 'Verified' | 'Rejected', comments: string) => void;
   deleteEvidence: (id: string) => void;
 
@@ -127,9 +92,7 @@ interface AppContextType {
   rejectWorkflowStep: (requestId: string, rejectionReason: string) => void;
   resubmitWorkflowRequest: (requestId: string, notes: string) => void;
 
-  addDocumentRecord: (docData: Omit<DocumentRecord, 'id' | 'uploadedAt'>) => DocumentRecord;
   updateDocumentRecord: (docData: DocumentRecord) => void;
-  deleteDocumentRecord: (id: string) => void;
 
   updateComplianceStatus: (complianceId: string, status: ComplianceItem['status'], notes?: string) => void;
   addComplianceItem: (item: Omit<ComplianceItem, 'id'>) => void;
@@ -146,147 +109,76 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'ai_iip_app_state_v2';
-
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialData = React.useMemo(() => loadDemoDataset(), []);
+
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    if (isFirebaseConfigured) return null;
-    const savedUser = localStorage.getItem('ai_iip_user');
-    return savedUser ? JSON.parse(savedUser) : demoUsers[0];
+    try {
+      const savedUser = localStorage.getItem(DEMO_USER_STORAGE_KEY);
+      return savedUser ? (JSON.parse(savedUser) as User) : null;
+    } catch {
+      return null;
+    }
   });
 
-  const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
-  const [isSyncingData, setIsSyncingData] = useState<boolean>(false);
-  const [syncError, setSyncError] = useState<string | null>(null);
+  const [isLoadingData] = useState<boolean>(false);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
-  const [institution, setInstitution] = useState<Institution>(initialInstitution);
-  const [departments, setDepartments] = useState<Department[]>(initialDepartments);
-  const [programs, setPrograms] = useState<Program[]>(initialPrograms);
-  const [students, setStudents] = useState<Student[]>(initialStudents);
-  const [faculty, setFaculty] = useState<Faculty[]>(initialFaculty);
-  const [activities, setActivities] = useState<Activity[]>(initialActivities);
-  const [achievements, setAchievements] = useState<Achievement[]>(initialAchievements);
-  const [evidence, setEvidence] = useState<Evidence[]>(initialEvidence);
-  const [documents, setDocuments] = useState<DocumentRecord[]>(initialDocuments);
+  const [institution, setInstitution] = useState<Institution>(initialData.institution);
+  const [departments, setDepartments] = useState<Department[]>(initialData.departments);
+  const [programs, setPrograms] = useState<Program[]>(initialData.programs);
+  const [students, setStudents] = useState<Student[]>(initialData.students);
+  const [faculty, setFaculty] = useState<Faculty[]>(initialData.faculty);
+  const [activities, setActivities] = useState<Activity[]>(initialData.activities);
+  const [achievements, setAchievements] = useState<Achievement[]>(initialData.achievements);
+  const [evidence, setEvidence] = useState<Evidence[]>(initialData.evidence);
+  const [documents, setDocuments] = useState<DocumentRecord[]>(initialData.documents);
   const [verificationRequests, setVerificationRequests] = useState<VerificationRequest[]>(
-    initialVerificationRequests
+    initialData.verificationRequests
   );
-  const [approvals, setApprovals] = useState<ApprovalStep[]>(initialApprovals);
-  const [events, setEvents] = useState<InstitutionalEvent[]>(initialEvents);
+  const [approvals, setApprovals] = useState<ApprovalStep[]>(initialData.approvals);
+  const [events, setEvents] = useState<InstitutionalEvent[]>(initialData.events);
   const [accreditationEvidence, setAccreditationEvidence] = useState<AccreditationEvidenceRecord[]>(
-    initialAccreditationEvidence
+    initialData.accreditationEvidence
   );
-  const [criteriaMetrics, setCriteriaMetrics] = useState<CriterionMetric[]>(initialCriteriaMetrics);
-  const [complianceItems, setComplianceItems] = useState<ComplianceItem[]>(initialComplianceItems);
-  const [aiInsights, setAIInsights] = useState<AIInsight[]>(initialAIInsights);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(initialAuditLogs);
-  const [reports, setReports] = useState<ReportConfig[]>([]);
+  const [criteriaMetrics, setCriteriaMetrics] = useState<CriterionMetric[]>(initialData.criteriaMetrics);
+  const [complianceItems, setComplianceItems] = useState<ComplianceItem[]>(initialData.complianceItems);
+  const [aiInsights, setAIInsights] = useState<AIInsight[]>(initialData.aiInsights);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(initialData.notifications);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(initialData.auditLogs);
+  const [reports, setReports] = useState<ReportConfig[]>(initialData.reports);
 
-  // Firebase Auth Session Listener
+  // Persist demo changes to browser localStorage
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth || !db) {
-      setAuthLoading(false);
-      return;
-    }
-
-    const unsub = onAuthStateChanged(auth, async (fbUser) => {
-      if (!fbUser) {
-        setCurrentUser(null);
-        localStorage.removeItem('ai_iip_user');
-        setAuthLoading(false);
-        return;
-      }
-
-      try {
-        const ref = doc(db!, COLLECTIONS.USERS, fbUser.uid);
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          const profile = { ...(snap.data() as User), id: fbUser.uid, uid: fbUser.uid };
-          setCurrentUser(profile);
-        } else {
-          const newProfile: User = {
-            id: fbUser.uid,
-            uid: fbUser.uid,
-            name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Institutional User',
-            email: fbUser.email || '',
-            role: 'student',
-            avatar:
-              fbUser.photoURL ||
-              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-            status: 'Active',
-            createdAt: new Date().toISOString(),
-          };
-          await setDoc(ref, newProfile);
-          setCurrentUser(newProfile);
-        }
-      } catch (err) {
-        console.error('Failed to resolve user profile:', err);
-      } finally {
-        setAuthLoading(false);
-      }
+    const saved = saveDemoDataset({
+      institution,
+      departments,
+      programs,
+      students,
+      faculty,
+      activities,
+      achievements,
+      evidence,
+      documents,
+      verificationRequests,
+      approvals,
+      events,
+      accreditationEvidence,
+      criteriaMetrics,
+      complianceItems,
+      notifications,
+      auditLogs,
+      reports,
     });
-
-    return () => unsub();
-  }, []);
-
-  // LocalStorage sync on mount when Firebase is not configured
-  useEffect(() => {
-    if (isFirebaseConfigured) return;
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.departments) setDepartments(parsed.departments);
-        if (parsed.students) setStudents(parsed.students);
-        if (parsed.faculty) setFaculty(parsed.faculty);
-        if (parsed.activities) setActivities(parsed.activities);
-        if (parsed.achievements) setAchievements(parsed.achievements);
-        if (parsed.evidence) setEvidence(parsed.evidence);
-        if (parsed.documents) setDocuments(parsed.documents);
-        if (parsed.verificationRequests) setVerificationRequests(parsed.verificationRequests);
-        if (parsed.approvals) setApprovals(parsed.approvals);
-        if (parsed.events) setEvents(parsed.events);
-        if (parsed.accreditationEvidence) setAccreditationEvidence(parsed.accreditationEvidence);
-        if (parsed.complianceItems) setComplianceItems(parsed.complianceItems);
-        if (parsed.notifications) setNotifications(parsed.notifications);
-        if (parsed.auditLogs) setAuditLogs(parsed.auditLogs);
-        if (parsed.reports) setReports(parsed.reports);
-      }
-    } catch (e) {
-      console.warn('Failed to load local storage state:', e);
-    }
-  }, []);
-
-  // Save changes to localStorage when offline/local mode is active
-  useEffect(() => {
-    if (isFirebaseConfigured) return;
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          departments,
-          students,
-          faculty,
-          activities,
-          achievements,
-          evidence,
-          documents,
-          verificationRequests,
-          approvals,
-          events,
-          accreditationEvidence,
-          complianceItems,
-          notifications,
-          auditLogs,
-          reports,
-        })
-      );
-    } catch (e) {
-      console.warn('Failed to save to local storage:', e);
+    if (!saved) {
+      setStorageWarning('Browser localStorage quota reached; changes apply only to this tab.');
+    } else if (storageWarning) {
+      setStorageWarning(null);
     }
   }, [
+    institution,
     departments,
+    programs,
     students,
     faculty,
     activities,
@@ -297,80 +189,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     approvals,
     events,
     accreditationEvidence,
+    criteriaMetrics,
     complianceItems,
     notifications,
     auditLogs,
     reports,
+    storageWarning,
   ]);
-
-  // Real-time Firestore synchronization when Firebase is configured & user is authenticated
-  useEffect(() => {
-    if (!isFirebaseConfigured || !currentUser) return;
-
-    let active = true;
-    setIsSyncingData(true);
-    setSyncError(null);
-
-    const bootstrapAndSubscribe = async () => {
-      try {
-        await Promise.all([
-          seedCollectionIfEmpty(COLLECTIONS.INSTITUTION, [initialInstitution]),
-          seedCollectionIfEmpty(COLLECTIONS.DEPARTMENTS, initialDepartments),
-          seedCollectionIfEmpty(COLLECTIONS.PROGRAMS, initialPrograms),
-          seedCollectionIfEmpty(COLLECTIONS.STUDENTS, initialStudents),
-          seedCollectionIfEmpty(COLLECTIONS.FACULTY, initialFaculty),
-          seedCollectionIfEmpty(COLLECTIONS.ACTIVITIES, initialActivities),
-          seedCollectionIfEmpty(COLLECTIONS.ACHIEVEMENTS, initialAchievements),
-          seedCollectionIfEmpty(COLLECTIONS.EVIDENCE, initialEvidence),
-          seedCollectionIfEmpty(COLLECTIONS.DOCUMENTS, initialDocuments),
-          seedCollectionIfEmpty(COLLECTIONS.VERIFICATION_REQUESTS, initialVerificationRequests),
-          seedCollectionIfEmpty(COLLECTIONS.APPROVALS, initialApprovals),
-          seedCollectionIfEmpty(COLLECTIONS.EVENTS, initialEvents),
-          seedCollectionIfEmpty(COLLECTIONS.ACCREDITATION_EVIDENCE, initialAccreditationEvidence),
-          seedCollectionIfEmpty(COLLECTIONS.CRITERIA_METRICS, initialCriteriaMetrics),
-          seedCollectionIfEmpty(COLLECTIONS.COMPLIANCE_ITEMS, initialComplianceItems),
-          seedCollectionIfEmpty(COLLECTIONS.NOTIFICATIONS, initialNotifications),
-          seedCollectionIfEmpty(COLLECTIONS.AUDIT_LOGS, initialAuditLogs),
-        ]);
-      } catch (err: any) {
-        if (active) {
-          setSyncError(err?.message || 'Unable to synchronize Firestore collections.');
-        }
-      } finally {
-        if (active) setIsSyncingData(false);
-      }
-    };
-
-    bootstrapAndSubscribe();
-
-    const unsubs = [
-      subscribeToCollection<Department>(COLLECTIONS.DEPARTMENTS, (items) => items.length && setDepartments(items)),
-      subscribeToCollection<Program>(COLLECTIONS.PROGRAMS, (items) => items.length && setPrograms(items)),
-      subscribeToCollection<Student>(COLLECTIONS.STUDENTS, setStudents),
-      subscribeToCollection<Faculty>(COLLECTIONS.FACULTY, setFaculty),
-      subscribeToCollection<Activity>(COLLECTIONS.ACTIVITIES, setActivities),
-      subscribeToCollection<Achievement>(COLLECTIONS.ACHIEVEMENTS, setAchievements),
-      subscribeToCollection<Evidence>(COLLECTIONS.EVIDENCE, setEvidence),
-      subscribeToCollection<DocumentRecord>(COLLECTIONS.DOCUMENTS, setDocuments),
-      subscribeToCollection<VerificationRequest>(COLLECTIONS.VERIFICATION_REQUESTS, setVerificationRequests),
-      subscribeToCollection<ApprovalStep>(COLLECTIONS.APPROVALS, setApprovals),
-      subscribeToCollection<InstitutionalEvent>(COLLECTIONS.EVENTS, setEvents),
-      subscribeToCollection<AccreditationEvidenceRecord>(
-        COLLECTIONS.ACCREDITATION_EVIDENCE,
-        setAccreditationEvidence
-      ),
-      subscribeToCollection<CriterionMetric>(COLLECTIONS.CRITERIA_METRICS, (items) => items.length && setCriteriaMetrics(items)),
-      subscribeToCollection<ComplianceItem>(COLLECTIONS.COMPLIANCE_ITEMS, setComplianceItems),
-      subscribeToCollection<NotificationItem>(COLLECTIONS.NOTIFICATIONS, setNotifications),
-      subscribeToCollection<AuditLog>(COLLECTIONS.AUDIT_LOGS, setAuditLogs),
-      subscribeToCollection<ReportConfig>(COLLECTIONS.REPORTS, setReports),
-    ];
-
-    return () => {
-      active = false;
-      unsubs.forEach((u) => u());
-    };
-  }, [currentUser?.id]);
 
   // Recalculate institutional stats dynamically
   useEffect(() => {
@@ -415,97 +240,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [activities, evidence, complianceItems, criteriaMetrics]);
 
-  const persistWrite = useCallback(
-    <T extends { id: string }>(col: (typeof COLLECTIONS)[keyof typeof COLLECTIONS], item: T) => {
-      if (isFirebaseConfigured) {
-        upsertDocument(col, item).catch((err) => {
-          console.error(`Firestore write failed (${col}):`, err);
-        });
-      }
-    },
-    []
-  );
-
-  const persistDelete = useCallback(
-    (col: (typeof COLLECTIONS)[keyof typeof COLLECTIONS], id: string) => {
-      if (isFirebaseConfigured) {
-        removeDocument(col, id).catch((err) => {
-          console.error(`Firestore delete failed (${col}):`, err);
-        });
-      }
-    },
-    []
-  );
-
   const logAudit = useCallback(
     (action: string, module: string, details: string, actor?: User | null) => {
       const actingUser = actor ?? currentUser;
       const newLog: AuditLog = {
         id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        userId: actingUser?.id || 'anon',
-        userName: actingUser?.name || 'Anonymous User',
-        userRole: actingUser?.role || 'faculty',
+        userId: actingUser?.id || 'demo-user',
+        userName: actingUser?.name || 'Demo User',
+        userRole: actingUser?.role || 'admin',
         action,
         module,
         details,
         timestamp: new Date().toISOString(),
       };
       setAuditLogs((prev) => [newLog, ...prev]);
-      persistWrite(COLLECTIONS.AUDIT_LOGS, newLog);
     },
-    [currentUser, persistWrite]
+    [currentUser]
   );
 
   const switchRole = (role: UserRole) => {
-    if (isFirebaseConfigured) return;
     const matchedUser = demoUsers.find((u) => u.role === role) || {
-      id: `custom-${role}`,
+      id: `demo-${role}`,
       name: `Demo ${role.replace('_', ' ').toUpperCase()}`,
       email: `${role}@nova.edu.in`,
       role,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-      designation: role.replace('_', ' ').toUpperCase(),
+      avatar:
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+      designation: `${role.replace('_', ' ').toUpperCase()} (Demo Persona)`,
     };
     setCurrentUser(matchedUser);
-    localStorage.setItem('ai_iip_user', JSON.stringify(matchedUser));
-    logAudit('SWITCH_ROLE', 'Authentication', `Switched active demo session to role: ${role}`, matchedUser);
+    localStorage.setItem(DEMO_USER_STORAGE_KEY, JSON.stringify(matchedUser));
+    logAudit('SWITCH_DEMO_ROLE', 'Demo Session', `Switched active demo view to role: ${role}`, matchedUser);
   };
 
-  const login = (email: string) => {
-    const user = demoUsers.find((u) => u.email.toLowerCase() === email.toLowerCase()) || demoUsers[0];
-    setCurrentUser(user);
-    localStorage.setItem('ai_iip_user', JSON.stringify(user));
-    logAudit('USER_LOGIN', 'Authentication', `User ${user.name} logged into session.`, user);
-    return true;
-  };
-
-  const loginWithCredentials = async (email: string, password: string): Promise<User> => {
-    const user = await authenticateWithEmail(email, password);
-    setCurrentUser(user);
-    if (!isFirebaseConfigured) {
-      localStorage.setItem('ai_iip_user', JSON.stringify(user));
-    }
-    logAudit('USER_LOGIN', 'Authentication', `User ${user.name} (${user.role}) signed in.`, user);
-    return user;
-  };
-
-  const registerUser = async (input: RegisterInput): Promise<User> => {
-    const user = await registerUserAccount(input);
-    setCurrentUser(user);
-    if (!isFirebaseConfigured) {
-      localStorage.setItem('ai_iip_user', JSON.stringify(user));
-    }
-    logAudit('USER_REGISTER', 'Authentication', `Registered new ${user.role} account for ${user.name}.`, user);
-    return user;
-  };
-
-  const logout = async () => {
+  const exitDemoSession = () => {
     if (currentUser) {
-      logAudit('USER_LOGOUT', 'Authentication', `User ${currentUser.name} signed out.`);
+      logAudit('EXIT_DEMO_ROLE', 'Demo Session', `Exited demo session from role ${currentUser.role}.`);
     }
-    await logoutSession();
     setCurrentUser(null);
-    localStorage.removeItem('ai_iip_user');
+    localStorage.removeItem(DEMO_USER_STORAGE_KEY);
   };
 
   // Student CRUD
@@ -516,21 +289,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setStudents((prev) => [newStudent, ...prev]);
-    persistWrite(COLLECTIONS.STUDENTS, newStudent);
     logAudit('CREATE_STUDENT', 'Student Records', `Created student record for ${newStudent.name} (${newStudent.registerNumber})`);
   };
 
   const updateStudent = (updated: Student) => {
     const next = { ...updated, updatedAt: new Date().toISOString() };
     setStudents((prev) => prev.map((s) => (s.id === next.id ? next : s)));
-    persistWrite(COLLECTIONS.STUDENTS, next);
     logAudit('UPDATE_STUDENT', 'Student Records', `Updated student details for ${next.name}`);
   };
 
   const deleteStudent = (id: string) => {
     const target = students.find((s) => s.id === id);
     setStudents((prev) => prev.filter((s) => s.id !== id));
-    persistDelete(COLLECTIONS.STUDENTS, id);
     logAudit('DELETE_STUDENT', 'Student Records', `Deleted student record: ${target?.name || id}`);
   };
 
@@ -538,20 +308,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addFaculty = (facultyData: Omit<Faculty, 'id'>) => {
     const newFac: Faculty = { ...facultyData, id: `fac-${Date.now()}` };
     setFaculty((prev) => [newFac, ...prev]);
-    persistWrite(COLLECTIONS.FACULTY, newFac);
     logAudit('CREATE_FACULTY', 'Faculty Records', `Added faculty record for ${newFac.name} (${newFac.employeeId})`);
   };
 
   const updateFaculty = (updated: Faculty) => {
     setFaculty((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
-    persistWrite(COLLECTIONS.FACULTY, updated);
     logAudit('UPDATE_FACULTY', 'Faculty Records', `Updated faculty profile for ${updated.name}`);
   };
 
   const deleteFaculty = (id: string) => {
     const target = faculty.find((f) => f.id === id);
     setFaculty((prev) => prev.filter((f) => f.id !== id));
-    persistDelete(COLLECTIONS.FACULTY, id);
     logAudit('DELETE_FACULTY', 'Faculty Records', `Removed faculty member: ${target?.name || id}`);
   };
 
@@ -559,20 +326,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addDepartment = (deptData: Omit<Department, 'id'>) => {
     const newDept: Department = { ...deptData, id: `dept-${Date.now()}` };
     setDepartments((prev) => [newDept, ...prev]);
-    persistWrite(COLLECTIONS.DEPARTMENTS, newDept);
     logAudit('CREATE_DEPARTMENT', 'Departments', `Created department ${newDept.name} (${newDept.code})`);
   };
 
   const updateDepartment = (updated: Department) => {
     setDepartments((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-    persistWrite(COLLECTIONS.DEPARTMENTS, updated);
     logAudit('UPDATE_DEPARTMENT', 'Departments', `Updated department ${updated.name} (HOD: ${updated.hodName})`);
   };
 
   const deleteDepartment = (id: string) => {
     const target = departments.find((d) => d.id === id);
     setDepartments((prev) => prev.filter((d) => d.id !== id));
-    persistDelete(COLLECTIONS.DEPARTMENTS, id);
     logAudit('DELETE_DEPARTMENT', 'Departments', `Deleted department ${target?.name || id}`);
   };
 
@@ -587,7 +351,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setActivities((prev) => [newAct, ...prev]);
-    persistWrite(COLLECTIONS.ACTIVITIES, newAct);
 
     const newReq: VerificationRequest = {
       id: `vreq-${Date.now()}`,
@@ -597,7 +360,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       category: newAct.category,
       departmentId: newAct.departmentId,
       departmentName: newAct.departmentName,
-      submittedBy: newAct.submittedBy || 'usr-1',
+      submittedBy: newAct.submittedBy || 'demo-user',
       submittedByName: newAct.submittedByName || newAct.coordinatorName,
       submittedByRole: newAct.submittedByRole || 'student',
       currentStage: 'Faculty Review',
@@ -610,7 +373,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updatedAt: new Date().toISOString(),
     };
     setVerificationRequests((prev) => [newReq, ...prev]);
-    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, newReq);
 
     const newNotif: NotificationItem = {
       id: `notif-${Date.now()}`,
@@ -622,7 +384,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       linkModule: 'Activities',
     };
     setNotifications((prev) => [newNotif, ...prev]);
-    persistWrite(COLLECTIONS.NOTIFICATIONS, newNotif);
 
     logAudit('CREATE_ACTIVITY', 'Activity Workspace', `Created activity: "${newAct.title}" in ${newAct.departmentName}`);
   };
@@ -630,14 +391,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateActivity = (updated: Activity) => {
     const next = { ...updated, updatedAt: new Date().toISOString() };
     setActivities((prev) => prev.map((a) => (a.id === next.id ? next : a)));
-    persistWrite(COLLECTIONS.ACTIVITIES, next);
     logAudit('UPDATE_ACTIVITY', 'Activity Workspace', `Updated activity details for "${next.title}"`);
   };
 
   const deleteActivity = (id: string) => {
     const target = activities.find((a) => a.id === id);
     setActivities((prev) => prev.filter((a) => a.id !== id));
-    persistDelete(COLLECTIONS.ACTIVITIES, id);
     logAudit('DELETE_ACTIVITY', 'Activity Workspace', `Deleted activity: "${target?.title || id}"`);
   };
 
@@ -645,7 +404,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addAchievement = (achData: Omit<Achievement, 'id'>) => {
     const newAch: Achievement = { ...achData, id: `ach-${Date.now()}` };
     setAchievements((prev) => [newAch, ...prev]);
-    persistWrite(COLLECTIONS.ACHIEVEMENTS, newAch);
     logAudit('CREATE_ACHIEVEMENT', 'Achievements', `Added achievement: "${newAch.title}" for ${newAch.entityName}`);
   };
 
@@ -657,97 +415,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setEvents((prev) => [newEvt, ...prev]);
-    persistWrite(COLLECTIONS.EVENTS, newEvt);
     logAudit('CREATE_EVENT', 'Events', `Created institutional event: "${newEvt.title}"`);
   };
 
   const updateEvent = (updated: InstitutionalEvent) => {
     setEvents((prev) => prev.map((ev) => (ev.id === updated.id ? updated : ev)));
-    persistWrite(COLLECTIONS.EVENTS, updated);
     logAudit('UPDATE_EVENT', 'Events', `Updated institutional event: "${updated.title}"`);
   };
 
   const deleteEvent = (id: string) => {
     const target = events.find((ev) => ev.id === id);
     setEvents((prev) => prev.filter((ev) => ev.id !== id));
-    persistDelete(COLLECTIONS.EVENTS, id);
     logAudit('DELETE_EVENT', 'Events', `Deleted event: "${target?.title || id}"`);
   };
 
   // Documents
-  const addDocumentRecord = (docData: Omit<DocumentRecord, 'id' | 'uploadedAt'>): DocumentRecord => {
-    const newDoc: DocumentRecord = {
-      ...docData,
-      id: `doc-${Date.now()}`,
-      uploadedAt: new Date().toISOString(),
-    };
-    setDocuments((prev) => [newDoc, ...prev]);
-    persistWrite(COLLECTIONS.DOCUMENTS, newDoc);
-    logAudit('UPLOAD_DOCUMENT', 'Institutional Repository', `Stored document: "${newDoc.title}" (${newDoc.fileName})`);
-    return newDoc;
-  };
-
   const updateDocumentRecord = (docData: DocumentRecord) => {
     const next = { ...docData, updatedAt: new Date().toISOString() };
     setDocuments((prev) => prev.map((d) => (d.id === next.id ? next : d)));
-    persistWrite(COLLECTIONS.DOCUMENTS, next);
+    logAudit('ANALYZE_DOCUMENT', 'Document Intelligence', `Updated metadata/intelligence for "${next.title}"`);
   };
 
-  const deleteDocumentRecord = (id: string) => {
-    const target = documents.find((d) => d.id === id);
-    setDocuments((prev) => prev.filter((d) => d.id !== id));
-    persistDelete(COLLECTIONS.DOCUMENTS, id);
-    logAudit('DELETE_DOCUMENT', 'Institutional Repository', `Removed document: ${target?.title || id}`);
-  };
-
-  // Evidence & Verification
-  const uploadEvidence = (evData: Omit<Evidence, 'id' | 'uploadedAt'>) => {
-    const newEv: Evidence = {
-      ...evData,
-      id: `ev-${Date.now()}`,
-      uploadedAt: new Date().toISOString(),
-    };
-    setEvidence((prev) => [newEv, ...prev]);
-    persistWrite(COLLECTIONS.EVIDENCE, newEv);
-
-    const reqId = `vreq-ev-${Date.now()}`;
-    const newReq: VerificationRequest = {
-      id: reqId,
-      targetId: newEv.id,
-      targetType: 'evidence',
-      title: newEv.title,
-      category: newEv.category,
-      departmentId: newEv.departmentId,
-      departmentName: newEv.departmentName,
-      submittedBy: newEv.uploadedBy,
-      submittedByName: newEv.uploadedByName,
-      submittedByRole: currentUser?.role || 'faculty',
-      currentStage: 'Faculty Review',
-      requiresHodApproval: true,
-      status: 'Pending',
-      resubmissionCount: 0,
-      history: [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    setVerificationRequests((prev) => [newReq, ...prev]);
-    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, newReq);
-
-    const notif: NotificationItem = {
-      id: `notif-${Date.now()}`,
-      title: 'Evidence Uploaded for Review',
-      message: `${newEv.uploadedByName} uploaded "${newEv.title}" requiring verification.`,
-      type: 'warning',
-      read: false,
-      timestamp: 'Just now',
-      linkModule: 'Verification',
-    };
-    setNotifications((prev) => [notif, ...prev]);
-    persistWrite(COLLECTIONS.NOTIFICATIONS, notif);
-
-    logAudit('UPLOAD_EVIDENCE', 'Evidence Repository', `Uploaded evidence document: "${newEv.title}" (${newEv.fileName})`);
-  };
-
+  // Evidence Verification
   const verifyEvidence = (evidenceId: string, status: 'Verified' | 'Rejected', comments: string) => {
     const targetEv = evidence.find((e) => e.id === evidenceId);
     if (targetEv) {
@@ -755,12 +444,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...targetEv,
         verificationStatus: status,
         verifiedBy: currentUser?.id || 'verifier',
-        verifiedByName: currentUser?.name || 'IQAC Verifier',
+        verifiedByName: currentUser?.name || 'Demo Verifier',
         verifiedAt: new Date().toISOString(),
         comments,
       };
       setEvidence((prev) => prev.map((e) => (e.id === evidenceId ? updatedEv : e)));
-      persistWrite(COLLECTIONS.EVIDENCE, updatedEv);
     }
 
     const notif: NotificationItem = {
@@ -773,7 +461,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       linkModule: 'Evidence Repository',
     };
     setNotifications((prev) => [notif, ...prev]);
-    persistWrite(COLLECTIONS.NOTIFICATIONS, notif);
 
     logAudit('VERIFY_EVIDENCE', 'Evidence Verification', `Evidence "${targetEv?.title}" set to ${status}. Notes: ${comments}`);
   };
@@ -781,8 +468,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteEvidence = (id: string) => {
     const target = evidence.find((e) => e.id === id);
     setEvidence((prev) => prev.filter((e) => e.id !== id));
-    persistDelete(COLLECTIONS.EVIDENCE, id);
-    logAudit('DELETE_EVIDENCE', 'Evidence Repository', `Deleted evidence document: ${target?.title || id}`);
+    logAudit('DELETE_EVIDENCE', 'Evidence Repository', `Removed sample evidence record: ${target?.title || id}`);
   };
 
   // Multi-Stage Approval Workflow
@@ -790,7 +476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetReq = verificationRequests.find((r) => r.id === requestId);
     if (!targetReq) return;
     if (!canRoleReviewStage(currentUser?.role, targetReq.currentStage)) {
-      throw new Error(`Role "${currentUser?.role}" is not authorized to approve "${targetReq.currentStage}".`);
+      throw new Error(`Demo role "${currentUser?.role}" cannot approve "${targetReq.currentStage}".`);
     }
 
     const step: ApprovalStep = {
@@ -808,7 +494,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setApprovals((prev) => [step, ...prev]);
-    persistWrite(COLLECTIONS.APPROVALS, step);
 
     const nextStage = getNextApprovalStage(targetReq.currentStage, targetReq.requiresHodApproval);
     const isFinal = nextStage === null;
@@ -822,51 +507,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setVerificationRequests((prev) => prev.map((r) => (r.id === requestId ? updatedReq : r)));
-    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, updatedReq);
 
     if (targetReq.targetType === 'evidence') {
-      const targetEv = evidence.find((e) => e.id === targetReq.targetId);
-      if (targetEv) {
-        const nextEv: Evidence = {
-          ...targetEv,
-          verificationStatus: isFinal ? 'Verified' : 'Under Review',
-          verifiedBy: isFinal ? currentUser?.id : targetEv.verifiedBy,
-          verifiedByName: isFinal ? currentUser?.name : targetEv.verifiedByName,
-          verifiedAt: isFinal ? new Date().toISOString() : targetEv.verifiedAt,
-          comments: step.comments,
-        };
-        setEvidence((prev) => prev.map((e) => (e.id === targetEv.id ? nextEv : e)));
-        persistWrite(COLLECTIONS.EVIDENCE, nextEv);
-      }
+      setEvidence((prev) =>
+        prev.map((e) =>
+          e.id === targetReq.targetId
+            ? {
+                ...e,
+                verificationStatus: isFinal ? 'Verified' : 'Under Review',
+                verifiedBy: isFinal ? currentUser?.id : e.verifiedBy,
+                verifiedByName: isFinal ? currentUser?.name : e.verifiedByName,
+                verifiedAt: isFinal ? new Date().toISOString() : e.verifiedAt,
+                comments: step.comments,
+              }
+            : e
+        )
+      );
     }
 
     if (targetReq.targetType === 'activity') {
-      const targetAct = activities.find((a) => a.id === targetReq.targetId);
-      if (targetAct) {
-        const nextActStatus: Activity['status'] = isFinal
-          ? 'Verified'
-          : targetReq.currentStage === 'Faculty Review'
-            ? 'Faculty Reviewed'
-            : targetReq.currentStage === 'Coordinator Approval'
-              ? 'Coordinator Approved'
-              : 'HOD Approved';
-        const nextAct: Activity = { ...targetAct, status: nextActStatus, updatedAt: new Date().toISOString() };
-        setActivities((prev) => prev.map((a) => (a.id === targetAct.id ? nextAct : a)));
-        persistWrite(COLLECTIONS.ACTIVITIES, nextAct);
-      }
+      const nextActStatus: Activity['status'] = isFinal
+        ? 'Verified'
+        : targetReq.currentStage === 'Faculty Review'
+          ? 'Faculty Reviewed'
+          : targetReq.currentStage === 'Coordinator Approval'
+            ? 'Coordinator Approved'
+            : 'HOD Approved';
+      setActivities((prev) =>
+        prev.map((a) =>
+          a.id === targetReq.targetId
+            ? { ...a, status: nextActStatus, updatedAt: new Date().toISOString() }
+            : a
+        )
+      );
     }
 
     if (targetReq.documentId) {
-      const targetDoc = documents.find((d) => d.id === targetReq.documentId);
-      if (targetDoc) {
-        const nextDoc: DocumentRecord = {
-          ...targetDoc,
-          verificationStatus: isFinal ? 'Verified' : 'Under Review',
-          updatedAt: new Date().toISOString(),
-        };
-        setDocuments((prev) => prev.map((d) => (d.id === targetDoc.id ? nextDoc : d)));
-        persistWrite(COLLECTIONS.DOCUMENTS, nextDoc);
-      }
+      setDocuments((prev) =>
+        prev.map((d) =>
+          d.id === targetReq.documentId
+            ? {
+                ...d,
+                verificationStatus: isFinal ? 'Verified' : 'Under Review',
+                updatedAt: new Date().toISOString(),
+              }
+            : d
+        )
+      );
     }
 
     const notif: NotificationItem = {
@@ -881,7 +568,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       linkModule: 'Verification',
     };
     setNotifications((prev) => [notif, ...prev]);
-    persistWrite(COLLECTIONS.NOTIFICATIONS, notif);
 
     logAudit(
       'APPROVE_WORKFLOW_STEP',
@@ -897,7 +583,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('A rejection reason is required.');
     }
     if (!canRoleReviewStage(currentUser?.role, targetReq.currentStage)) {
-      throw new Error(`Role "${currentUser?.role}" is not authorized to reject at "${targetReq.currentStage}".`);
+      throw new Error(`Demo role "${currentUser?.role}" cannot reject at "${targetReq.currentStage}".`);
     }
 
     const step: ApprovalStep = {
@@ -916,7 +602,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setApprovals((prev) => [step, ...prev]);
-    persistWrite(COLLECTIONS.APPROVALS, step);
 
     const updatedReq: VerificationRequest = {
       ...targetReq,
@@ -926,46 +611,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updatedAt: new Date().toISOString(),
     };
     setVerificationRequests((prev) => prev.map((r) => (r.id === requestId ? updatedReq : r)));
-    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, updatedReq);
 
     if (targetReq.targetType === 'evidence') {
-      const targetEv = evidence.find((e) => e.id === targetReq.targetId);
-      if (targetEv) {
-        const nextEv: Evidence = {
-          ...targetEv,
-          verificationStatus: 'Rejected',
-          comments: rejectionReason.trim(),
-        };
-        setEvidence((prev) => prev.map((e) => (e.id === targetEv.id ? nextEv : e)));
-        persistWrite(COLLECTIONS.EVIDENCE, nextEv);
-      }
+      setEvidence((prev) =>
+        prev.map((e) =>
+          e.id === targetReq.targetId
+            ? { ...e, verificationStatus: 'Rejected', comments: rejectionReason.trim() }
+            : e
+        )
+      );
     }
 
     if (targetReq.targetType === 'activity') {
-      const targetAct = activities.find((a) => a.id === targetReq.targetId);
-      if (targetAct) {
-        const nextAct: Activity = {
-          ...targetAct,
-          status: 'Rejected',
-          rejectionReason: rejectionReason.trim(),
-          updatedAt: new Date().toISOString(),
-        };
-        setActivities((prev) => prev.map((a) => (a.id === targetAct.id ? nextAct : a)));
-        persistWrite(COLLECTIONS.ACTIVITIES, nextAct);
-      }
+      setActivities((prev) =>
+        prev.map((a) =>
+          a.id === targetReq.targetId
+            ? {
+                ...a,
+                status: 'Rejected',
+                rejectionReason: rejectionReason.trim(),
+                updatedAt: new Date().toISOString(),
+              }
+            : a
+        )
+      );
     }
 
     if (targetReq.documentId) {
-      const targetDoc = documents.find((d) => d.id === targetReq.documentId);
-      if (targetDoc) {
-        const nextDoc: DocumentRecord = {
-          ...targetDoc,
-          verificationStatus: 'Rejected',
-          updatedAt: new Date().toISOString(),
-        };
-        setDocuments((prev) => prev.map((d) => (d.id === targetDoc.id ? nextDoc : d)));
-        persistWrite(COLLECTIONS.DOCUMENTS, nextDoc);
-      }
+      setDocuments((prev) =>
+        prev.map((d) =>
+          d.id === targetReq.documentId
+            ? { ...d, verificationStatus: 'Rejected', updatedAt: new Date().toISOString() }
+            : d
+        )
+      );
     }
 
     const notif: NotificationItem = {
@@ -978,7 +657,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       linkModule: 'Verification',
     };
     setNotifications((prev) => [notif, ...prev]);
-    persistWrite(COLLECTIONS.NOTIFICATIONS, notif);
 
     logAudit(
       'REJECT_WORKFLOW_STEP',
@@ -1001,12 +679,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       reviewerId: currentUser?.id || targetReq.submittedBy,
       reviewerName: currentUser?.name || targetReq.submittedByName,
       reviewerRole: currentUser?.role || targetReq.submittedByRole,
-      comments: notes.trim() || 'Resubmitted with updated details/supporting evidence.',
+      comments: notes.trim() || 'Resubmitted with updated details.',
       timestamp: new Date().toISOString(),
     };
 
     setApprovals((prev) => [step, ...prev]);
-    persistWrite(COLLECTIONS.APPROVALS, step);
 
     const updatedReq: VerificationRequest = {
       ...targetReq,
@@ -1018,33 +695,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updatedAt: new Date().toISOString(),
     };
     setVerificationRequests((prev) => prev.map((r) => (r.id === requestId ? updatedReq : r)));
-    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, updatedReq);
 
     if (targetReq.targetType === 'evidence') {
-      const targetEv = evidence.find((e) => e.id === targetReq.targetId);
-      if (targetEv) {
-        const nextEv: Evidence = {
-          ...targetEv,
-          verificationStatus: 'Pending',
-          comments: step.comments,
-        };
-        setEvidence((prev) => prev.map((e) => (e.id === targetEv.id ? nextEv : e)));
-        persistWrite(COLLECTIONS.EVIDENCE, nextEv);
-      }
+      setEvidence((prev) =>
+        prev.map((e) =>
+          e.id === targetReq.targetId
+            ? { ...e, verificationStatus: 'Pending', comments: step.comments }
+            : e
+        )
+      );
     }
 
     if (targetReq.targetType === 'activity') {
-      const targetAct = activities.find((a) => a.id === targetReq.targetId);
-      if (targetAct) {
-        const nextAct: Activity = {
-          ...targetAct,
-          status: 'Resubmitted',
-          rejectionReason: undefined,
-          updatedAt: new Date().toISOString(),
-        };
-        setActivities((prev) => prev.map((a) => (a.id === targetAct.id ? nextAct : a)));
-        persistWrite(COLLECTIONS.ACTIVITIES, nextAct);
-      }
+      setActivities((prev) =>
+        prev.map((a) =>
+          a.id === targetReq.targetId
+            ? { ...a, status: 'Resubmitted', rejectionReason: undefined, updatedAt: new Date().toISOString() }
+            : a
+        )
+      );
     }
 
     logAudit(
@@ -1060,7 +729,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (item) {
       const updated: ComplianceItem = { ...item, status, notes: notes ?? item.notes };
       setComplianceItems((prev) => prev.map((c) => (c.id === id ? updated : c)));
-      persistWrite(COLLECTIONS.COMPLIANCE_ITEMS, updated);
     }
     logAudit('UPDATE_COMPLIANCE', 'Compliance Center', `Compliance requirement "${item?.requirement}" set to ${status}`);
   };
@@ -1068,7 +736,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addComplianceItem = (itemData: Omit<ComplianceItem, 'id'>) => {
     const newItem: ComplianceItem = { ...itemData, id: `comp-${Date.now()}` };
     setComplianceItems((prev) => [newItem, ...prev]);
-    persistWrite(COLLECTIONS.COMPLIANCE_ITEMS, newItem);
     logAudit('ADD_COMPLIANCE', 'Compliance Center', `Added compliance item: "${newItem.requirement}"`);
   };
 
@@ -1079,24 +746,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       mappedAt: new Date().toISOString(),
     };
     setAccreditationEvidence((prev) => [newRec, ...prev]);
-    persistWrite(COLLECTIONS.ACCREDITATION_EVIDENCE, newRec);
     logAudit('MAP_ACCREDITATION_EVIDENCE', 'Accreditation', `Mapped "${newRec.title}" to ${newRec.framework} ${newRec.criterionCode}`);
   };
 
   // Notifications
   const markNotificationRead = (id: string) => {
-    const target = notifications.find((n) => n.id === id);
-    if (target) {
-      const updated = { ...target, read: true };
-      setNotifications((prev) => prev.map((n) => (n.id === id ? updated : n)));
-      persistWrite(COLLECTIONS.NOTIFICATIONS, updated);
-    }
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
 
   const clearAllNotifications = () => {
-    const ids = notifications.map((n) => n.id);
     setNotifications([]);
-    ids.forEach((id) => persistDelete(COLLECTIONS.NOTIFICATIONS, id));
   };
 
   // Reports
@@ -1104,36 +763,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newReport: ReportConfig = {
       ...configData,
       id: `rep-${Date.now()}`,
-      generatedBy: currentUser?.name || 'System User',
+      generatedBy: currentUser?.name || 'Demo User',
       generatedAt: new Date().toISOString(),
     };
     setReports((prev) => [newReport, ...prev]);
-    persistWrite(COLLECTIONS.REPORTS, newReport);
     logAudit('GENERATE_REPORT', 'Report Generator', `Generated ${newReport.type} report for ${newReport.academicYear}`);
     return newReport;
   };
 
   const resetDemoData = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setDepartments(initialDepartments);
-    setPrograms(initialPrograms);
-    setStudents(initialStudents);
-    setFaculty(initialFaculty);
-    setActivities(initialActivities);
-    setAchievements(initialAchievements);
-    setEvidence(initialEvidence);
-    setDocuments(initialDocuments);
-    setVerificationRequests(initialVerificationRequests);
-    setApprovals(initialApprovals);
-    setEvents(initialEvents);
-    setAccreditationEvidence(initialAccreditationEvidence);
-    setCriteriaMetrics(initialCriteriaMetrics);
-    setComplianceItems(initialComplianceItems);
-    setAIInsights(initialAIInsights);
-    setNotifications(initialNotifications);
-    setAuditLogs(initialAuditLogs);
+    clearDemoDataset();
+    const seed = getSeedDataset();
+    setInstitution(seed.institution);
+    setDepartments(seed.departments);
+    setPrograms(seed.programs);
+    setStudents(seed.students);
+    setFaculty(seed.faculty);
+    setActivities(seed.activities);
+    setAchievements(seed.achievements);
+    setEvidence(seed.evidence);
+    setDocuments(seed.documents);
+    setVerificationRequests(seed.verificationRequests);
+    setApprovals(seed.approvals);
+    setEvents(seed.events);
+    setAccreditationEvidence(seed.accreditationEvidence);
+    setCriteriaMetrics(seed.criteriaMetrics);
+    setComplianceItems(seed.complianceItems);
+    setAIInsights(seed.aiInsights);
+    setNotifications(seed.notifications);
+    setAuditLogs(seed.auditLogs);
     setReports([]);
-    logAudit('RESET_DEMO_DATA', 'System Preferences', 'Reset dataset to initial institutional seed.');
+    logAudit('RESET_DEMO_DATA', 'System Preferences', 'Reset browser-local demo dataset to initial sample seed.');
   };
 
   return (
@@ -1142,15 +802,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentUser,
         setCurrentUser,
         switchRole,
-        isAuthenticated: !!currentUser,
-        authLoading,
-        login,
-        loginWithCredentials,
-        registerUser,
-        logout,
-        firebaseEnabled: isFirebaseConfigured,
-        isSyncingData,
-        syncError,
+        exitDemoSession,
+        isDemoSessionActive: !!currentUser,
+        isLoadingData,
+        storageWarning,
 
         institution,
         departments,
@@ -1194,7 +849,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateEvent,
         deleteEvent,
 
-        uploadEvidence,
         verifyEvidence,
         deleteEvidence,
 
@@ -1202,9 +856,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         rejectWorkflowStep,
         resubmitWorkflowRequest,
 
-        addDocumentRecord,
         updateDocumentRecord,
-        deleteDocumentRecord,
 
         updateComplianceStatus,
         addComplianceItem,

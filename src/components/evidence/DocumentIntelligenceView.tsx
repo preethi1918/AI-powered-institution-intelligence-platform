@@ -2,12 +2,10 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
 import { runDocumentIntelligence } from '../../services/documentIntelligenceService';
-import { uploadInstitutionalFile } from '../../services/storageService';
 import { DocumentIntelligenceAnalysis, DocumentRecord } from '../../types';
 import { PageHeader, EmptyState } from '../common/UIPrimitives';
 import {
   ScanText,
-  FileUp,
   AlertTriangle,
   CheckCircle2,
   ShieldAlert,
@@ -16,22 +14,18 @@ import {
   CopyCheck,
   FileWarning,
   Info,
+  Lock,
 } from 'lucide-react';
 
 export const DocumentIntelligenceView: React.FC = () => {
-  const {
-    documents,
-    departments,
-    currentUser,
-    addDocumentRecord,
-    updateDocumentRecord,
-    uploadEvidence,
-  } = useApp();
+  const { documents, currentUser, updateDocumentRecord } = useApp();
   const { showToast } = useToast();
 
   const [selectedDocId, setSelectedDocId] = useState<string>(documents[0]?.id || '');
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [rawTextHint, setRawTextHint] = useState<string>('');
+  const [customTitle, setCustomTitle] = useState<string>('');
+  const [rawTextHint, setRawTextHint] = useState<string>(
+    'Awarded to Aarav Ravichandran by Amazon Web Services on 2025-07-18. Credential ID: AWS-CP-202591.'
+  );
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisResult, setAnalysisResult] = useState<DocumentIntelligenceAnalysis | null>(
     documents[0]?.intelligence || null
@@ -45,14 +39,13 @@ export const DocumentIntelligenceView: React.FC = () => {
     try {
       const result = await runDocumentIntelligence({
         document: doc,
-        rawTextHint: rawTextHint || undefined,
         existingDocuments: documents,
         currentUser,
       });
       setAnalysisResult(result);
       updateDocumentRecord({ ...doc, intelligence: result });
       showToast({
-        title: 'OCR & Document Intelligence complete',
+        title: 'Sample document analyzed',
         description: `Engine: ${result.engine.toUpperCase()} • Confidence ${result.confidenceScore}%`,
         type: 'success',
       });
@@ -67,12 +60,12 @@ export const DocumentIntelligenceView: React.FC = () => {
     }
   };
 
-  const handleUploadAndAnalyze = async (e: React.FormEvent) => {
+  const handleLocalTextAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uploadedFile) {
+    if (!rawTextHint.trim() && !customTitle.trim()) {
       showToast({
-        title: 'Select a PDF or image',
-        description: 'Choose a certificate or activity document to scan.',
+        title: 'Enter sample certificate text or title',
+        description: 'Provide certificate metadata text to test local/Gemini parsing.',
         type: 'warning',
       });
       return;
@@ -80,73 +73,23 @@ export const DocumentIntelligenceView: React.FC = () => {
 
     setIsAnalyzing(true);
     try {
-      const uploadRes = await uploadInstitutionalFile(
-        uploadedFile,
-        currentUser?.id || 'anon-user'
-      );
-
-      const dept =
-        departments.find((d) => d.id === currentUser?.departmentId) || departments[0];
-
-      const newDoc = addDocumentRecord({
-        title: uploadedFile.name.replace(/\.[^/.]+$/, ''),
-        recordType: 'Certificate',
-        category: 'Certification',
-        fileName: uploadedFile.name,
-        fileSize: uploadRes.fileSizeFormatted,
-        fileType: uploadRes.fileType,
-        fileHash: uploadRes.fileHash,
-        storagePath: uploadRes.storagePath,
-        fileUrl: uploadRes.fileUrl,
-        departmentId: dept?.id || 'dept-cse',
-        departmentName: dept?.name || 'Computer Science & Engineering',
-        uploadedBy: currentUser?.id || 'usr-1',
-        uploadedByName: currentUser?.name || 'Institutional User',
-        uploadedByRole: currentUser?.role || 'student',
-        accreditationFrameworks: ['NAAC', 'NBA'],
-        verificationStatus: 'Pending',
-      });
-
-      uploadEvidence({
-        title: newDoc.title,
-        category: 'Certificate OCR Submission',
-        fileUrl: uploadRes.fileUrl,
-        fileName: uploadedFile.name,
-        fileSize: uploadRes.fileSizeFormatted,
-        fileType: uploadRes.fileType,
-        uploadedBy: currentUser?.id || 'usr-1',
-        uploadedByName: currentUser?.name || 'Institutional User',
-        uploadedByRole: currentUser?.role.toUpperCase() || 'STUDENT',
-        departmentId: dept?.id || 'dept-cse',
-        departmentName: dept?.name || 'Computer Science & Engineering',
-        verificationStatus: 'Pending',
-        accreditationFrameworks: ['NAAC', 'NBA'],
-      });
-
       const result = await runDocumentIntelligence({
-        file: uploadedFile,
-        document: newDoc,
-        rawTextHint: rawTextHint || undefined,
+        titleOverride: customTitle.trim() || 'Sample Certificate Text Check',
+        fileNameOverride: 'local_sample_text_check.pdf',
+        rawTextHint: rawTextHint.trim(),
         existingDocuments: documents,
         currentUser,
       });
-
-      updateDocumentRecord({ ...newDoc, intelligence: result });
-      setSelectedDocId(newDoc.id);
       setAnalysisResult(result);
-      setUploadedFile(null);
-
       showToast({
-        title: 'Document uploaded & scanned',
-        description: result.duplicateDetected
-          ? 'Duplicate detected — flagged for human review.'
-          : `Extracted metadata (${result.confidenceScore}% confidence).`,
+        title: 'Document Intelligence complete',
+        description: `Engine: ${result.engine.toUpperCase()} • ${result.recommendedDecision}`,
         type: result.duplicateDetected ? 'warning' : 'success',
       });
     } catch (err: any) {
       showToast({
-        title: 'Upload & scan failed',
-        description: err?.message || 'Unable to process document.',
+        title: 'Analysis failed',
+        description: err?.message || 'Unable to process text.',
         type: 'error',
       });
     } finally {
@@ -158,7 +101,7 @@ export const DocumentIntelligenceView: React.FC = () => {
     <div className="space-y-6 pb-12">
       <PageHeader
         title="AI Document Intelligence & OCR"
-        subtitle="Extract certificate metadata, detect duplicates & missing fields, and assist human reviewers with verification insights"
+        subtitle="Extract certificate metadata, detect duplicates & missing fields on sample documents or certificate text"
         icon={<ScanText className="w-5 h-5" />}
         badge={
           <span className="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full border border-indigo-200">
@@ -167,50 +110,51 @@ export const DocumentIntelligenceView: React.FC = () => {
         }
       />
 
-      {/* Governance Safeguard Notice */}
       <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-blue-900">
         <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
         <p>
-          <strong>Governance Policy:</strong> AI Document Intelligence extracts text, detects missing fields, and flags duplicate hashes to assist authorized faculty, coordinators, HODs, and IQAC reviewers.{' '}
-          <strong>AI never automatically grants official verification or approval.</strong>
+          <strong>Governance & Demo Notice:</strong> AI Document Intelligence extracts text, detects missing fields, and checks duplicates to assist human reviewers (it never auto-approves). Cloud file uploads are disabled in this demo; scan any sample repository document or test certificate text below.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Upload & Repository Selector */}
         <div className="lg:col-span-5 space-y-5">
+          {/* Sample Text / Metadata Analyzer */}
           <form
-            onSubmit={handleUploadAndAnalyze}
+            onSubmit={handleLocalTextAnalyze}
             className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 text-xs"
           >
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <FileUp className="w-4 h-4 text-blue-600" /> Scan New Certificate / Proof
-            </h3>
-
-            <div className="p-4 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 text-center space-y-2">
-              <p className="font-semibold text-slate-800">
-                {uploadedFile ? uploadedFile.name : 'Select PDF or Certificate Image (PNG/JPG)'}
-              </p>
-              <label className="inline-block px-3.5 py-1.5 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-lg cursor-pointer">
-                Choose File
-                <input
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg"
-                  className="hidden"
-                  onChange={(e) => setUploadedFile(e.target.files?.[0] || null)}
-                />
-              </label>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-blue-600" /> Safe Local Certificate Analyzer
+              </h3>
+              <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200 flex items-center gap-1">
+                <Lock className="w-3 h-3" /> Upload Disabled
+              </span>
             </div>
 
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
-                Optional OCR Text Hint / Certificate Notes
+                Sample Certificate / Document Title
+              </label>
+              <input
+                type="text"
+                value={customTitle}
+                onChange={(e) => setCustomTitle(e.target.value)}
+                placeholder="e.g. AWS Cloud Practitioner Certificate"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:border-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Sample Certificate Text / Metadata
               </label>
               <textarea
-                rows={2}
+                rows={3}
                 value={rawTextHint}
                 onChange={(e) => setRawTextHint(e.target.value)}
-                placeholder="Optional: paste certificate text or credential ID if testing without scanned OCR..."
+                placeholder="Paste certificate text, recipient name, issuer, date, and credential ID..."
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:border-blue-500"
               />
             </div>
@@ -222,19 +166,20 @@ export const DocumentIntelligenceView: React.FC = () => {
             >
               {isAnalyzing ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Running OCR & Intelligence...
+                  <Loader2 className="w-4 h-4 animate-spin" /> Analyzing Document...
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" /> Upload & Extract Intelligence
+                  <Sparkles className="w-4 h-4" /> Analyze Certificate Text
                 </>
               )}
             </button>
           </form>
 
+          {/* Pre-loaded Sample Repository Selector */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
             <h3 className="text-sm font-bold text-slate-900">
-              Analyze Archived Repository Documents
+              Scan Pre-Loaded Sample Repository Documents
             </h3>
             <div className="space-y-2 max-h-80 overflow-y-auto">
               {documents.map((doc) => (
@@ -263,7 +208,7 @@ export const DocumentIntelligenceView: React.FC = () => {
                     }}
                     className="px-2.5 py-1 bg-white hover:bg-blue-700 hover:text-white text-blue-700 border border-blue-200 font-semibold rounded-lg text-[11px] shrink-0 transition-colors"
                   >
-                    Scan
+                    Scan Sample
                   </button>
                 </div>
               ))}
@@ -276,14 +221,14 @@ export const DocumentIntelligenceView: React.FC = () => {
           {!analysisResult ? (
             <EmptyState
               title="No document intelligence run yet"
-              description="Upload a certificate or click 'Scan' on any repository document to extract OCR text, certificate fields, missing fields, and duplicate checks."
+              description="Click 'Scan Sample' on any repository document or run the Safe Local Certificate Analyzer to inspect extracted fields, duplicate checks, and missing-field alerts."
               action={
                 selectedDoc ? (
                   <button
                     onClick={() => handleAnalyzeExisting(selectedDoc)}
                     className="px-4 py-2 bg-blue-700 text-white text-xs font-semibold rounded-xl"
                   >
-                    Scan Selected Document
+                    Scan Selected Sample Document
                   </button>
                 ) : undefined
               }
@@ -296,7 +241,7 @@ export const DocumentIntelligenceView: React.FC = () => {
                     Engine: {analysisResult.engine.toUpperCase()} • {analysisResult.documentType}
                   </span>
                   <h3 className="text-base font-bold text-slate-900 mt-1.5">
-                    {selectedDoc?.title || 'Document Intelligence Report'}
+                    {selectedDoc?.title || customTitle || 'Document Intelligence Report'}
                   </h3>
                 </div>
 
@@ -325,7 +270,6 @@ export const DocumentIntelligenceView: React.FC = () => {
                 <p className="text-slate-800 leading-relaxed">{analysisResult.aiSummary}</p>
               </div>
 
-              {/* Duplicate & Anomaly Alerts */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div
                   className={`p-3.5 rounded-xl border ${
@@ -372,7 +316,6 @@ export const DocumentIntelligenceView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Extracted Certificate Information */}
               <div className="space-y-2">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Extracted Certificate Information
@@ -394,7 +337,6 @@ export const DocumentIntelligenceView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Anomaly Flags */}
               {analysisResult.anomalyFlags.length > 0 && (
                 <div className="bg-rose-50 p-4 rounded-xl border border-rose-200 space-y-1.5 text-xs text-rose-900">
                   <h4 className="font-bold flex items-center gap-1.5">
@@ -408,10 +350,9 @@ export const DocumentIntelligenceView: React.FC = () => {
                 </div>
               )}
 
-              {/* Extracted OCR Raw Text */}
               <div className="space-y-1.5">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  Extracted OCR Text
+                  Extracted Text Output
                 </h4>
                 <pre className="bg-slate-900 text-slate-100 p-4 rounded-xl text-[11px] font-mono whitespace-pre-wrap max-h-48 overflow-y-auto">
                   {analysisResult.extractedText}

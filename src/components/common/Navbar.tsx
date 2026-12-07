@@ -28,7 +28,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   openAIAssistant,
   onGlobalSearch
 }) => {
-  const { currentUser, logout, notifications, markNotificationRead, institution } = useApp();
+  const { currentUser, exitDemoSession, notifications, markNotificationRead, institution } = useApp();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -212,13 +212,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 <button
                   onClick={() => {
-                    logout();
+                    exitDemoSession();
                     setShowProfileMenu(false);
                   }}
                   className="w-full text-left px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 font-medium"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  Sign Out
+                  Switch Role / Exit Demo
                 </button>
               </div>
             )}

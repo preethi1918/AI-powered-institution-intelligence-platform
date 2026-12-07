@@ -10,7 +10,7 @@ import {
   Faculty,
   VerificationRequest,
 } from '../types';
-import { buildAuthHeaders } from './authService';
+import { buildDemoContextHeaders } from './dataService';
 import { computeLiveDashboardStats } from './statsService';
 
 export interface AuthorizedAIContext {
@@ -183,12 +183,12 @@ export async function askInstitutionalAI(request: AIAnalysisRequest): Promise<AI
       : 'Institutional Authorized Aggregate';
 
   try {
-    const authHeaders = await buildAuthHeaders(request.currentUser ?? null);
+    const demoHeaders = buildDemoContextHeaders(request.currentUser ?? null);
     const response = await fetch('/api/ai/analyze', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...authHeaders,
+        ...demoHeaders,
       },
       body: JSON.stringify({
         prompt: request.prompt,
