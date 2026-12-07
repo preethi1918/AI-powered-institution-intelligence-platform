@@ -31,6 +31,7 @@ import { ActivityManagement } from './components/activities/ActivityManagement';
 import { AchievementManagement } from './components/achievements/AchievementManagement';
 import { EventsManagement } from './components/events/EventsManagement';
 import { EvidenceRepository } from './components/evidence/EvidenceRepository';
+import { DocumentIntelligenceView } from './components/evidence/DocumentIntelligenceView';
 import { VerificationWorkspace } from './components/verification/VerificationWorkspace';
 
 // Accreditation & Compliance
@@ -58,6 +59,7 @@ const TAB_TO_SLUG: Record<string, string> = {
   Achievements: 'achievements',
   Events: 'events',
   'Evidence Repository': 'repository',
+  'Document Intelligence': 'document-intelligence',
   Verification: 'verification',
   Accreditation: 'accreditation',
   Compliance: 'compliance',
@@ -197,6 +199,8 @@ function MainApp() {
             setIsUploadModalOpen={setUploadEvidenceModalOpen}
           />
         );
+      case 'Document Intelligence':
+        return <DocumentIntelligenceView />;
       case 'Verification':
         return <VerificationWorkspace />;
       case 'Accreditation':

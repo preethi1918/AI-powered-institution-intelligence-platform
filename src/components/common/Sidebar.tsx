@@ -11,6 +11,7 @@ import {
   Award,
   Calendar,
   FileText,
+  ScanText,
   FileCheck2,
   Award as AccreditationIcon,
   ShieldAlert,
@@ -82,6 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'Achievements', label: 'Achievements & Research', icon: Award },
         { id: 'Events', label: 'Events Calendar', icon: Calendar },
         { id: 'Evidence Repository', label: 'Evidence Repository', icon: FileText },
+        { id: 'Document Intelligence', label: 'Document Intelligence', icon: ScanText },
         {
           id: 'Verification',
           label: 'Evidence Verification',

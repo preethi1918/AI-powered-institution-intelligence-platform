@@ -15,6 +15,7 @@ import {
   requireRoles,
   type AuthenticatedRequest,
 } from './server/middleware/auth.js';
+import { analyzeInstitutionalDocument } from './server/services/documentIntelligence.js';
 
 async function startServer() {
   const app = express();
@@ -52,6 +53,41 @@ async function startServer() {
   // Verified Session Identity Endpoint
   app.get('/api/auth/me', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
     res.json({ actor: req.actor });
+  });
+
+  // Document Intelligence & OCR Analysis Endpoint (assists reviewers; never auto-approves)
+  app.post('/api/documents/analyze', verifyAuthMiddleware, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const {
+        title,
+        fileName,
+        fileType,
+        category,
+        fileHash,
+        base64Data,
+        rawTextHint,
+        existingDocuments,
+      } = req.body || {};
+
+      if (!fileName || typeof fileName !== 'string') {
+        return res.status(400).json({ error: 'fileName is required for document analysis.' });
+      }
+
+      const analysis = await analyzeInstitutionalDocument({
+        title: typeof title === 'string' && title.trim() ? title : fileName,
+        fileName,
+        fileType: typeof fileType === 'string' ? fileType : 'application/pdf',
+        category: typeof category === 'string' ? category : undefined,
+        fileHash: typeof fileHash === 'string' ? fileHash : undefined,
+        base64Data: typeof base64Data === 'string' ? base64Data : undefined,
+        rawTextHint: typeof rawTextHint === 'string' ? rawTextHint : undefined,
+        existingDocuments: Array.isArray(existingDocuments) ? existingDocuments : [],
+      });
+
+      return res.json(analysis);
+    } catch (error) {
+      return next(error);
+    }
   });
 
   // Proxy Endpoint for AI Intelligence (protected by server-side auth & RBAC)
