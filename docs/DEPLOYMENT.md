@@ -1,30 +1,33 @@
-# Production Deployment Guide (Render)
+# Production Deployment Guide (Vercel)
 
-## Prerequisites
-1. GitHub repository connected to Render (`preethi1918/AI-powered-institution-intelligence-platform`).
-2. *(Optional)* A **Gemini API Key** from Google AI Studio for live AI responses (without it, the app still runs cleanly using deterministic server fallback).
-
-Firebase Authentication and Firebase Storage are **not required** for deployment.
-
----
-
-## Step 1: Deploy Express + React App on Render
-This repository includes `render.yaml` configured for a single Node.js Web Service serving both `/api/*` endpoints and the built React SPA (`dist/`).
-
-1. Go to [Render Dashboard](https://dashboard.render.com/) -> **New +** -> **Blueprint** (or **Web Service**).
-2. Connect `https://github.com/preethi1918/AI-powered-institution-intelligence-platform` (`main` branch).
-3. Render reads `render.yaml`:
-   - **Build Command:** `npm ci && npm run build`
-   - **Start Command:** `npm start`
-   - **Health Check Path:** `/api/health`
-4. Under **Environment**, optionally set `GEMINI_API_KEY` (marked `sync: false` in `render.yaml` so you enter it securely in the Render dashboard). Update `APP_URL` / `CORS_ORIGIN` to match your deployed `.onrender.com` URL if different.
-5. Click **Deploy** and wait until `/api/health` returns `200 OK`.
+## Architecture Overview
+The repository is configured for **Vercel** (single-project deployment with zero Firebase Authentication or Firebase Storage requirements):
+- **Static Frontend (Vercel CDN):** `npm run build:client` (`vite build`) outputs React + Tailwind + Recharts assets into `dist/`, served directly from Vercel's global CDN.
+- **Backend API (Vercel Node.js Functions):** [`api/[...route].ts`](../api/%5B...route%5D.ts) and [`api/index.ts`](../api/index.ts) expose the Express app factory from [`server/app.ts`](../server/app.ts) for all `/api/*` endpoints (`/api/health`, `/api/session/demo`, `/api/ai/analyze`, `/api/documents/analyze`, `/api/approvals/authorize`).
+- **SPA Routing:** [`vercel.json`](../vercel.json) rewrites non-API routes (`/((?!api(?:/|$)).*)`) to `/index.html`, ensuring direct navigation and browser refresh on `/students`, `/dashboard`, `/activities`, etc. work cleanly without intercepting `/api/*`.
+- **Local Development:** `npm run dev` still runs `server.ts`, mounting `createApiApp()` alongside Vite HMR middleware.
 
 ---
 
-## Step 2: Post-Deployment Verification
-Verify the live Render URL:
-1. `GET https://<your-app>.onrender.com/api/health` -> confirms `status: "ok"`, `mode: "demo"`, and `services.geminiConfigured`.
-2. Open `https://<your-app>.onrender.com/` -> displays the Demo Role Selection screen (`Administrator`, `Faculty`, `Student`).
-3. Navigate to `https://<your-app>.onrender.com/students` or `#/students` and refresh the browser -> confirms SPA routing works after refresh.
-4. Test Student/Faculty CRUD (browser `localStorage`), Approval workflow, Sample Document Inspector / Document Intelligence, Reports CSV/PDF export, and AI Assistant (Gemini or fallback).
+## Vercel Dashboard Deployment Steps
+1. Open [Vercel Dashboard](https://vercel.com/new) and import `preethi1918/AI-powered-institution-intelligence-platform` (`main` branch).
+2. Vercel detects [`vercel.json`](../vercel.json):
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build:client`
+   - **Output Directory:** `dist`
+3. Under **Environment Variables**, configure only:
+   - `NODE_ENV` = `production`
+   - `GEMINI_API_KEY` = *(optional)* your Google AI Studio API key (if omitted, `/api/ai/analyze` automatically returns structured fallback responses)
+   *(Do not add any `VITE_FIREBASE_*` or `FIREBASE_*` variables.)*
+4. Click **Deploy**.
+
+---
+
+## Post-Deployment Verification
+Once deployed to `https://<your-project>.vercel.app`:
+1. `GET https://<your-project>.vercel.app/api/health` -> expects `200 OK` with `status: "ok"`, `mode: "demo"`, and `platform: "vercel"`.
+2. `GET https://<your-project>.vercel.app/api/session/demo` -> expects `200 OK` with demo actor info.
+3. `POST https://<your-project>.vercel.app/api/ai/analyze` -> returns Gemini response (or `source: "fallback"` if `GEMINI_API_KEY` is unset).
+4. Open `/dashboard`, `/students`, and `/activities` and refresh the browser (`F5`) -> confirms SPA routing works directly on refresh.
+
+*(Note: [`render.yaml`](../render.yaml) remains available as an optional alternative blueprint for Node.js container hosting.)*

@@ -1,9 +1,9 @@
 # Security & Demo Boundaries Audit — AI-Powered Institutional Intelligence Platform
 
 ## 1. Secrets & Environment Hygiene
-- `GEMINI_API_KEY` and any optional Firebase Admin credentials are strictly server-side in `server/config/env.ts` and are never prefixed with `VITE_` or exposed in the client bundle.
+- `GEMINI_API_KEY` is strictly server-side in `server/config/env.ts` and is never prefixed with `VITE_` or exposed in the client bundle.
 - `.gitignore` excludes `.env*` while keeping `.env.example` committed with placeholder values only.
-- `/api/health` exposes only boolean configuration readiness flags (`geminiConfigured`, `serverFirestoreConfigured`), never secret values.
+- `/api/health` exposes only a boolean readiness flag (`geminiConfigured`), never secret values.
 
 ## 2. Demonstration Role Selection Boundary
 - Firebase Authentication has been removed; access uses a password-free **Demo Role-Selection Screen** (`src/components/auth/DemoRoleSelector.tsx`).

@@ -1,4 +1,4 @@
-import { ApprovalStage, UserRole } from '../types';
+import type { ApprovalStage, UserRole } from '../types';
 
 export const STAGE_ALLOWED_ROLES: Record<ApprovalStage, UserRole[]> = {
   'Faculty Review': ['faculty', 'hod', 'iqac_coordinator', 'admin', 'principal', 'super_admin'],

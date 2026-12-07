@@ -1,77 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
 import http from 'node:http';
-import {
-  corsMiddleware,
-  securityHeadersMiddleware,
-  requestIdMiddleware,
-} from '../server/middleware/security.ts';
-import { verifyAuthMiddleware, requireRoles, type AuthenticatedRequest } from '../server/middleware/auth.ts';
-import { analyzeInstitutionalDocument } from '../server/services/documentIntelligence.ts';
-import { generateInstitutionalAIResponse, sanitizeContextForRole } from '../server/services/aiAssistant.ts';
-import { STAGE_ALLOWED_ROLES } from '../src/services/approvalWorkflow.ts';
-import type { ApprovalStage } from '../src/types.ts';
+import vercelApiApp from '../api/[...route].ts';
+import { sanitizeContextForRole } from '../server/services/aiAssistant.ts';
 
-function createTestServer() {
-  const app = express();
-  app.use(requestIdMiddleware);
-  app.use(securityHeadersMiddleware);
-  app.use(corsMiddleware);
-  app.use(express.json({ limit: '2mb' }));
-
-  app.get('/api/health', (_req, res) => {
-    res.json({
-      status: 'ok',
-      app: 'AI-Powered Institutional Intelligence Platform',
-      mode: 'demo',
-    });
-  });
-
-  app.get('/api/session/demo', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
-    res.json({
-      mode: 'demo',
-      actor: req.actor,
-      disclaimer: 'Demonstration environment only. Role switching is not real authentication.',
-    });
-  });
-
-  app.post(
-    '/api/ai/analyze',
-    verifyAuthMiddleware,
-    requireRoles(['super_admin', 'principal', 'admin', 'hod', 'faculty']),
-    async (req: AuthenticatedRequest, res) => {
-      const { prompt, context } = req.body || {};
-      const { scopeLabel, sanitized } = sanitizeContextForRole(req.actor!, context || {});
-      const result = await generateInstitutionalAIResponse({
-        actor: req.actor!,
-        prompt: prompt || 'Summarize readiness',
-        context: context || {},
-      });
-      res.json({ ...result, scopeLabel, sanitized });
+test('AI context sanitization scopes HOD queries to assigned department and strips compliance items', () => {
+  const { scopeLabel, sanitized } = sanitizeContextForRole(
+    {
+      uid: 'demo-hod',
+      email: 'hod.cse@nova.edu.in',
+      name: 'Demo HOD',
+      role: 'hod',
+      departmentId: 'dept-cse',
+      authSource: 'demo',
+    },
+    {
+      departmentBreakdown: [
+        { id: 'dept-cse', code: 'CSE', name: 'CSE', studentsCount: 2, facultyCount: 2, activitiesCount: 2, participantsCount: 100, evidenceRate: 90, performanceScore: 92 },
+        { id: 'dept-me', code: 'ME', name: 'ME', studentsCount: 1, facultyCount: 1, activitiesCount: 1, participantsCount: 20, evidenceRate: 50, performanceScore: 60 },
+      ],
+      complianceItems: [{ requirement: 'Confidential Board Audit', framework: 'UGC', dueDate: '2026-01-01', status: 'Pending', riskLevel: 'High' }],
     }
   );
 
-  app.post('/api/documents/analyze', verifyAuthMiddleware, async (req, res) => {
-    const result = await analyzeInstitutionalDocument(req.body);
-    res.json(result);
-  });
+  assert.match(scopeLabel, /dept-cse/);
+  assert.equal(sanitized.departmentBreakdown?.length, 1);
+  assert.equal(sanitized.departmentBreakdown?.[0].id, 'dept-cse');
+  assert.equal(sanitized.complianceItems?.length, 0);
+});
 
-  app.post('/api/approvals/authorize', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
-    const { stage } = req.body || {};
-    const allowed = STAGE_ALLOWED_ROLES[stage as ApprovalStage];
-    if (!allowed || !req.actor || !allowed.includes(req.actor.role)) {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
-    return res.json({ authorized: true });
-  });
-
-  return app;
-}
-
-test('API security headers, RBAC enforcement, AI context sanitization, and document duplicate detection', async () => {
-  const app = createTestServer();
-  const server = http.createServer(app);
+test('Vercel Express API entrypoint serves all /api/* routes, headers, RBAC, and fallbacks', async () => {
+  const server = http.createServer(vercelApiApp);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const addr = server.address();
   assert.ok(addr && typeof addr !== 'string');
@@ -85,6 +44,8 @@ test('API security headers, RBAC enforcement, AI context sanitization, and docum
     assert.equal(healthRes.headers.get('x-frame-options'), 'SAMEORIGIN');
     const healthBody = await healthRes.json();
     assert.equal(healthBody.mode, 'demo');
+    assert.equal(healthBody.status, 'ok');
+    assert.equal(typeof healthBody.services.geminiConfigured, 'boolean');
 
     const sessionRes = await fetch(`${baseUrl}/api/session/demo`, {
       headers: { 'X-Demo-Role': 'faculty' },
@@ -95,7 +56,19 @@ test('API security headers, RBAC enforcement, AI context sanitization, and docum
     assert.equal(sessionBody.actor.role, 'faculty');
     assert.equal(sessionBody.actor.authSource, 'demo');
 
-    // 2. Student blocked from AI Institutional Query (403)
+    // 2. CORS preflight allows demo headers cleanly
+    const corsRes = await fetch(`${baseUrl}/api/ai/analyze`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: `http://127.0.0.1:${addr.port}`,
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'Content-Type, X-Demo-Role',
+      },
+    });
+    assert.equal(corsRes.status, 204);
+    assert.match(corsRes.headers.get('access-control-allow-headers') || '', /X-Demo-Role/);
+
+    // 3. Student blocked from AI Institutional Query (403)
     const studentAiRes = await fetch(`${baseUrl}/api/ai/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Demo-Role': 'student' },
@@ -103,7 +76,7 @@ test('API security headers, RBAC enforcement, AI context sanitization, and docum
     });
     assert.equal(studentAiRes.status, 403);
 
-    // 3. HOD receives department-scoped sanitized AI context (200)
+    // 4. HOD AI analysis returns scoped fallback response when Gemini API key is unconfigured
     const hodAiRes = await fetch(`${baseUrl}/api/ai/analyze`, {
       method: 'POST',
       headers: {
@@ -118,19 +91,16 @@ test('API security headers, RBAC enforcement, AI context sanitization, and docum
             { id: 'dept-cse', code: 'CSE', name: 'CSE', studentsCount: 2, facultyCount: 2, activitiesCount: 2, participantsCount: 100, evidenceRate: 90, performanceScore: 92 },
             { id: 'dept-me', code: 'ME', name: 'ME', studentsCount: 1, facultyCount: 1, activitiesCount: 1, participantsCount: 20, evidenceRate: 50, performanceScore: 60 },
           ],
-          complianceItems: [{ requirement: 'Confidential Board Audit', framework: 'UGC', dueDate: '2026-01-01', status: 'Pending', riskLevel: 'High' }],
         },
       }),
     });
     assert.equal(hodAiRes.status, 200);
     const hodBody = await hodAiRes.json();
-    assert.equal(hodBody.sanitized.departmentBreakdown.length, 1);
-    assert.equal(hodBody.sanitized.departmentBreakdown[0].id, 'dept-cse');
-    assert.equal(hodBody.sanitized.complianceItems.length, 0);
+    assert.match(hodBody.scopeLabel, /dept-cse/);
     assert.equal(hodBody.source, 'fallback');
     assert.ok(typeof hodBody.message === 'string' && hodBody.message.length > 0);
 
-    // 4. Document Intelligence detects duplicate hash
+    // 5. Document Intelligence detects duplicate hash
     const docRes = await fetch(`${baseUrl}/api/documents/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Demo-Role': 'faculty' },
@@ -147,7 +117,7 @@ test('API security headers, RBAC enforcement, AI context sanitization, and docum
     assert.equal(docBody.duplicateDetected, true);
     assert.equal(docBody.recommendedDecision, 'Flagged');
 
-    // 5. Approval stage authorization blocks student and allows HOD on HOD Approval
+    // 6. Approval stage authorization enforces role permissions & /api/* 404 returns JSON
     const studentApr = await fetch(`${baseUrl}/api/approvals/authorize`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Demo-Role': 'student' },
@@ -161,6 +131,11 @@ test('API security headers, RBAC enforcement, AI context sanitization, and docum
       body: JSON.stringify({ stage: 'HOD Approval' }),
     });
     assert.equal(hodApr.status, 200);
+
+    const notFoundRes = await fetch(`${baseUrl}/api/unknown`);
+    assert.equal(notFoundRes.status, 404);
+    const notFoundBody = await notFoundRes.json();
+    assert.equal(notFoundBody.error, 'API endpoint not found');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

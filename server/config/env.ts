@@ -7,13 +7,9 @@ export interface ServerConfig {
   port: number;
   appUrl: string;
   corsOrigins: string[];
+  hasExplicitCorsOrigin: boolean;
   geminiApiKey: string | null;
   geminiModel: string;
-  firebaseProjectId: string | null;
-  firebaseClientEmail: string | null;
-  firebasePrivateKey: string | null;
-  firebaseServiceAccountJson: string | null;
-  isFirebaseAdminConfigured: boolean;
   isGeminiConfigured: boolean;
 }
 
@@ -24,10 +20,7 @@ function cleanEnvValue(value: string | undefined): string | null {
     !trimmed ||
     trimmed === 'MY_GEMINI_API_KEY' ||
     trimmed === 'MY_APP_URL' ||
-    trimmed.startsWith('your_') ||
-    trimmed.includes('your-project-id') ||
-    trimmed.includes('YOUR_PRIVATE_KEY_HERE') ||
-    trimmed.includes('firebase-adminsdk-xxxxx')
+    trimmed.startsWith('your_')
   ) {
     return null;
   }
@@ -43,8 +36,11 @@ export function loadServerConfig(): ServerConfig {
         : 'development';
 
   const port = Number(process.env.PORT) || 3000;
-  const appUrl = cleanEnvValue(process.env.APP_URL) || `http://localhost:${port}`;
-  const corsRaw = cleanEnvValue(process.env.CORS_ORIGIN) || appUrl;
+  const vercelUrl = cleanEnvValue(process.env.VERCEL_URL);
+  const defaultAppUrl = vercelUrl ? `https://${vercelUrl}` : `http://localhost:${port}`;
+  const appUrl = cleanEnvValue(process.env.APP_URL) || defaultAppUrl;
+  const explicitCors = cleanEnvValue(process.env.CORS_ORIGIN);
+  const corsRaw = explicitCors || appUrl;
   const corsOrigins = corsRaw
     .split(',')
     .map((origin) => origin.trim())
@@ -53,28 +49,14 @@ export function loadServerConfig(): ServerConfig {
   const geminiApiKey = cleanEnvValue(process.env.GEMINI_API_KEY);
   const geminiModel = cleanEnvValue(process.env.GEMINI_MODEL) || 'gemini-2.5-flash';
 
-  const firebaseProjectId = cleanEnvValue(process.env.FIREBASE_PROJECT_ID);
-  const firebaseClientEmail = cleanEnvValue(process.env.FIREBASE_CLIENT_EMAIL);
-  const rawPrivateKey = cleanEnvValue(process.env.FIREBASE_PRIVATE_KEY);
-  const firebasePrivateKey = rawPrivateKey ? rawPrivateKey.replace(/\\n/g, '\n') : null;
-  const firebaseServiceAccountJson = cleanEnvValue(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
-
-  const isFirebaseAdminConfigured = Boolean(
-    firebaseServiceAccountJson || (firebaseProjectId && firebaseClientEmail && firebasePrivateKey)
-  );
-
   return {
     nodeEnv,
     port,
     appUrl,
     corsOrigins,
+    hasExplicitCorsOrigin: Boolean(explicitCors),
     geminiApiKey,
     geminiModel,
-    firebaseProjectId,
-    firebaseClientEmail,
-    firebasePrivateKey,
-    firebaseServiceAccountJson,
-    isFirebaseAdminConfigured,
     isGeminiConfigured: Boolean(geminiApiKey),
   };
 }

@@ -89,15 +89,19 @@ function MainApp() {
   const setActiveTab = (tab: string) => {
     setActiveTabState(tab);
     const slug = TAB_TO_SLUG[tab] || 'dashboard';
-    window.history.replaceState(null, '', `/#/${slug}`);
+    window.history.replaceState(null, '', `/${slug}`);
   };
 
   useEffect(() => {
-    const onHashChange = () => {
+    const syncFromUrl = () => {
       setActiveTabState(resolveInitialTab());
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncFromUrl);
+    window.addEventListener('popstate', syncFromUrl);
+    return () => {
+      window.removeEventListener('hashchange', syncFromUrl);
+      window.removeEventListener('popstate', syncFromUrl);
+    };
   }, []);
 
   if (isLoadingData) {
@@ -125,7 +129,7 @@ function MainApp() {
   if (!isDemoSessionActive || !currentUser) {
     return (
       <DemoRoleSelector
-        onSelectComplete={() => setActiveTab('Dashboard')}
+        onSelectComplete={() => {}}
         onBackToOverview={() => setShowLanding(true)}
       />
     );

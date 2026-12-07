@@ -167,18 +167,17 @@ AI-powered-institution-intelligence-platform/
 │   ├── 📂 config/             (rbac.ts)
 │   └── App.tsx
 │
+├── 📂 api/                    (index.ts, [...route].ts - Vercel Functions)
 ├── 📂 server/
 │   ├── 📂 config/             (env.ts)
 │   ├── 📂 middleware/         (auth.ts, security.ts)
-│   ├── 📂 lib/                (firebaseAdmin.ts - optional server-side only)
 │   └── 📂 services/           (aiAssistant.ts, documentIntelligence.ts)
 │
 ├── 📂 tests/                  (dataService.test.ts, rbac.test.ts, serverApi.test.ts, statsAndReports.test.ts)
 ├── 📂 docs/                   (DEPLOYMENT.md, ENVIRONMENT_SETUP.md, SECURITY_AUDIT.md, TESTING_REPORT.md)
 │
 ├── 📄 server.ts
-├── 📄 firebase.json
-├── 📄 firestore.rules         (Locked down: allow read, write: if false)
+├── 📄 vercel.json             (Vercel Vite CDN + /api/* Functions + SPA rewrites)
 ├── 📄 render.yaml
 ├── 📄 package.json
 ├── 📄 vite.config.ts
@@ -225,17 +224,19 @@ npm start        # Start production bundle (dist/server.cjs)
 
 ---
 
-## ☁️ Deployment (Render)
+## ☁️ Deployment (Vercel)
 
-The application is configured for single-service Render deployment via [`render.yaml`](./render.yaml) without Firebase Authentication or Firebase Storage requirements:
+The application is configured for **Vercel** deployment via [`vercel.json`](./vercel.json), [`api/[...route].ts`](./api/%5B...route%5D.ts), and [`server/app.ts`](./server/app.ts) without Firebase Authentication or Firebase Storage requirements:
 
-- 🌐 **Frontend & Express Backend:** Render Web Service (`npm ci && npm run build`, `npm start`, health check `/api/health`)
+- 🌐 **Static Frontend:** Vite build (`npm run build:client` → `dist/`) served directly by Vercel's CDN
+- ⚙️ **Backend API:** Express app factory deployed as Vercel Node.js Functions (`api/[...route].ts` & `api/index.ts`)
+- 🔀 **SPA Routing:** Direct navigation and refresh on `/dashboard`, `/students`, `/activities`, etc. rewrite cleanly to `/index.html` while keeping `/api/*` untouched
 - 💾 **Demo Storage:** Browser `localStorage` + pre-loaded sample documents
-- 🤖 **AI Services (Optional):** Server-side `GEMINI_API_KEY` (with automatic local fallback)
+- 🤖 **AI Services (Optional):** Server-side `GEMINI_API_KEY` (with automatic fallback engine when omitted)
 
 Refer to [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md), [`docs/ENVIRONMENT_SETUP.md`](./docs/ENVIRONMENT_SETUP.md), [`docs/SECURITY_AUDIT.md`](./docs/SECURITY_AUDIT.md), and [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md).
 
-A live Render URL will be added after connecting the GitHub Blueprint in the Render Dashboard.
+A live Vercel URL will be added after deploying in the Vercel Dashboard.
 
 ---
 

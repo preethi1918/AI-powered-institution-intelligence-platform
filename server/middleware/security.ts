@@ -31,8 +31,14 @@ export function securityHeadersMiddleware(_req: Request, res: Response, next: Ne
 export function corsMiddleware(req: Request, res: Response, next: NextFunction) {
   const origin = req.header('origin');
   if (origin) {
+    const requestHost = req.header('x-forwarded-host') || req.header('host');
+    const isSameHost =
+      Boolean(requestHost) &&
+      (origin === `https://${requestHost}` || origin === `http://${requestHost}`);
+
     const allowed =
       serverConfig.nodeEnv !== 'production' ||
+      isSameHost ||
       serverConfig.corsOrigins.includes(origin) ||
       serverConfig.corsOrigins.includes('*');
 
@@ -42,7 +48,7 @@ export function corsMiddleware(req: Request, res: Response, next: NextFunction) 
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, X-Requested-With, X-Request-Id'
+        'Content-Type, Authorization, X-Requested-With, X-Request-Id, X-Demo-User-Id, X-Demo-Email, X-Demo-Name, X-Demo-Role, X-Demo-Dept-Id'
       );
     }
   }
