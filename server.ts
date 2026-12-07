@@ -16,6 +16,7 @@ import {
   type AuthenticatedRequest,
 } from './server/middleware/auth.js';
 import { analyzeInstitutionalDocument } from './server/services/documentIntelligence.js';
+import { generateInstitutionalAIResponse } from './server/services/aiAssistant.js';
 import { STAGE_ALLOWED_ROLES } from './src/services/approvalWorkflow.js';
 import type { ApprovalStage } from './src/types.js';
 
@@ -137,39 +138,13 @@ async function startServer() {
           return res.status(400).json({ error: 'A non-empty prompt is required.' });
         }
 
-        const ai = getAiClient();
-        if (!ai) {
-          return res.json({
-            source: 'fallback',
-            message: 'AI key not configured in environment. Using embedded Institutional AI Engine.',
-          });
-        }
-
-        const response = await ai.models.generateContent({
-          model: serverConfig.geminiModel,
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `You are the AI Intelligence Engine for an Indian Higher Education Institution (HEI). You analyze authorized institutional data for NAAC, NBA, NIRF, AISHE, AICTE, UGC, and NEP 2020 compliance.
-Caller Role: ${req.actor?.role || 'unknown'}
-
-Context Data: ${JSON.stringify(context || {})}
-
-User Query: ${prompt.trim()}
-
-Provide a structured, executive-level response with key findings, accreditation impacts, and recommended actionable steps.`,
-                },
-              ],
-            },
-          ],
+        const result = await generateInstitutionalAIResponse({
+          actor: req.actor!,
+          prompt: prompt.trim(),
+          context: context || {},
         });
 
-        return res.json({
-          source: 'gemini',
-          response: response.text,
-        });
+        return res.json(result);
       } catch (error) {
         return next(error);
       }

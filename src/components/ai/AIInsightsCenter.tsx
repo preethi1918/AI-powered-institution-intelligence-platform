@@ -37,7 +37,8 @@ export const AIInsightsCenter: React.FC<AIInsightsCenterProps> = ({ openAIAssist
         {aiInsights.map((ins) => (
           <div
             key={ins.id}
-            className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4 relative overflow-hidden"
+            onClick={openAIAssistant}
+            className="bg-white p-6 rounded-2xl border border-slate-200/80 hover:border-blue-300 hover:shadow-md cursor-pointer transition-all shadow-xs space-y-4 relative overflow-hidden"
           >
             <div className="flex items-center justify-between">
               <span
