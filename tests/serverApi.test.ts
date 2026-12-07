@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import vercelApiApp from '../api/[...route].ts';
+import vercelApiApp from '../api/index.ts';
 import { sanitizeContextForRole } from '../server/services/aiAssistant.ts';
 
 test('AI context sanitization scopes HOD queries to assigned department and strips compliance items', () => {
@@ -136,6 +136,14 @@ test('Vercel Express API entrypoint serves all /api/* routes, headers, RBAC, and
     assert.equal(notFoundRes.status, 404);
     const notFoundBody = await notFoundRes.json();
     assert.equal(notFoundBody.error, 'API endpoint not found');
+
+    // 7. Vercel __path rewrite normalization preserves multi-segment routes & query params
+    const rewrittenRes = await fetch(`${baseUrl}/api/index?__path=session/demo`, {
+      headers: { 'X-Demo-Role': 'hod' },
+    });
+    assert.equal(rewrittenRes.status, 200);
+    const rewrittenBody = await rewrittenRes.json();
+    assert.equal(rewrittenBody.actor.role, 'hod');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

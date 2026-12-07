@@ -68,10 +68,17 @@ const TAB_TO_SLUG: Record<string, string> = {
   Settings: 'settings',
 };
 
+const SLUG_ALIASES: Record<string, string> = {
+  documents: 'Evidence Repository',
+};
+
 function resolveInitialTab(): string {
   const pathSlug = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
   const hashSlug = window.location.hash.replace(/^#\/?/, '').toLowerCase();
   const slug = hashSlug || pathSlug;
+  if (SLUG_ALIASES[slug]) {
+    return SLUG_ALIASES[slug];
+  }
   const match = Object.entries(TAB_TO_SLUG).find(([, s]) => s === slug);
   return match ? match[0] : 'Dashboard';
 }

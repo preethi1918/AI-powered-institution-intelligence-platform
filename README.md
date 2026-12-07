@@ -167,7 +167,7 @@ AI-powered-institution-intelligence-platform/
 │   ├── 📂 config/             (rbac.ts)
 │   └── App.tsx
 │
-├── 📂 api/                    (index.ts, [...route].ts - Vercel Functions)
+├── 📂 api/                    (index.ts - Vercel Serverless Express Function)
 ├── 📂 server/
 │   ├── 📂 config/             (env.ts)
 │   ├── 📂 middleware/         (auth.ts, security.ts)
@@ -226,17 +226,17 @@ npm start        # Start production bundle (dist/server.cjs)
 
 ## ☁️ Deployment (Vercel)
 
-The application is configured for **Vercel** deployment via [`vercel.json`](./vercel.json), [`api/[...route].ts`](./api/%5B...route%5D.ts), and [`server/app.ts`](./server/app.ts) without Firebase Authentication or Firebase Storage requirements:
+The application is configured for **Vercel** deployment via [`vercel.json`](./vercel.json), [`api/index.ts`](./api/index.ts), and [`server/app.ts`](./server/app.ts) without Firebase Authentication or Firebase Storage requirements:
 
 - 🌐 **Static Frontend:** Vite build (`npm run build:client` → `dist/`) served directly by Vercel's CDN
-- ⚙️ **Backend API:** Express app factory deployed as Vercel Node.js Functions (`api/[...route].ts` & `api/index.ts`)
-- 🔀 **SPA Routing:** Direct navigation and refresh on `/dashboard`, `/students`, `/activities`, etc. rewrite cleanly to `/index.html` while keeping `/api/*` untouched
+- ⚙️ **Backend API:** Express app factory deployed as Vercel Node.js Function (`api/index.ts`)
+- 🔀 **SPA Routing:** Direct navigation and refresh on `/dashboard`, `/students`, `/activities`, `/documents`, etc. rewrite cleanly to `/index.html` while `/api/:path*` routes to Express
 - 💾 **Demo Storage:** Browser `localStorage` + pre-loaded sample documents
 - 🤖 **AI Services (Optional):** Server-side `GEMINI_API_KEY` (with automatic fallback engine when omitted)
 
 Refer to [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md), [`docs/ENVIRONMENT_SETUP.md`](./docs/ENVIRONMENT_SETUP.md), [`docs/SECURITY_AUDIT.md`](./docs/SECURITY_AUDIT.md), and [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md).
 
-A live Vercel URL will be added after deploying in the Vercel Dashboard.
+Live URL: `https://ai-institutional-intelligence-platf.vercel.app`
 
 ---
 
@@ -244,7 +244,7 @@ A live Vercel URL will be added after deploying in the Vercel Dashboard.
 
 | Validation | Verified Result |
 |---|---|
-| Automated Tests (`npm test`) | ✅ 10/10 Passed |
+| Automated Tests (`npm test`) | ✅ 11/11 Passed |
 | TypeScript Validation (`npx tsc --noEmit`) | ✅ Passed (0 errors) |
 | Production Build (`npm run build`) | ✅ Passed (`dist/index.html` + `dist/server.cjs`) |
 | `GET /api/health` (`dist/server.cjs`) | ✅ `200 OK` (`mode: 'demo'`) |

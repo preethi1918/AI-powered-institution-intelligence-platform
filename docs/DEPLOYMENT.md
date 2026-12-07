@@ -3,8 +3,8 @@
 ## Architecture Overview
 The repository is configured for **Vercel** (single-project deployment with zero Firebase Authentication or Firebase Storage requirements):
 - **Static Frontend (Vercel CDN):** `npm run build:client` (`vite build`) outputs React + Tailwind + Recharts assets into `dist/`, served directly from Vercel's global CDN.
-- **Backend API (Vercel Node.js Functions):** [`api/[...route].ts`](../api/%5B...route%5D.ts) and [`api/index.ts`](../api/index.ts) expose the Express app factory from [`server/app.ts`](../server/app.ts) for all `/api/*` endpoints (`/api/health`, `/api/session/demo`, `/api/ai/analyze`, `/api/documents/analyze`, `/api/approvals/authorize`).
-- **SPA Routing:** [`vercel.json`](../vercel.json) rewrites non-API routes (`/((?!api(?:/|$)).*)`) to `/index.html`, ensuring direct navigation and browser refresh on `/students`, `/dashboard`, `/activities`, etc. work cleanly without intercepting `/api/*`.
+- **Backend API (Vercel Node.js Function):** [`api/index.ts`](../api/index.ts) exposes the Express app factory from [`server/app.ts`](../server/app.ts) for all `/api/*` endpoints (`/api/health`, `/api/session/demo`, `/api/ai/analyze`, `/api/documents/analyze`, `/api/approvals/authorize`).
+- **SPA Routing:** [`vercel.json`](../vercel.json) rewrites `/api/:path*` to `api/index.ts` and non-API routes (`/((?!api(?:/|$)).*)`) to `/index.html`, ensuring direct navigation and browser refresh on `/students`, `/dashboard`, `/activities`, `/documents`, etc. work cleanly without intercepting `/api/*`.
 - **Local Development:** `npm run dev` still runs `server.ts`, mounting `createApiApp()` alongside Vite HMR middleware.
 
 ---
