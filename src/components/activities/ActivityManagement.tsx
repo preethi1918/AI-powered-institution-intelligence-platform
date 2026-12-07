@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
 import { canPerformAction } from '../../config/rbac';
+import { uploadInstitutionalFile } from '../../services/storageService';
 import { Activity, ActivityCategory, ActivityStatus, AchievementLevel } from '../../types';
 import { PageHeader, EmptyState } from '../common/UIPrimitives';
 import {
@@ -191,7 +192,7 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
     setLocalModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const dept = departments.find((d) => d.id === formData.departmentId);
     const coord = faculty.find((f) => f.id === formData.coordinatorId);
@@ -206,43 +207,56 @@ export const ActivityManagement: React.FC<ActivityManagementProps> = ({
     let attachedDocId = editingActivity?.documentId;
 
     if (supportingFile) {
-      const localUrl = URL.createObjectURL(supportingFile);
-      const sizeStr = `${Math.max(0.1, supportingFile.size / (1024 * 1024)).toFixed(2)} MB`;
-      const docRec = addDocumentRecord({
-        title: `${formData.title} — Supporting Document`,
-        recordType: formData.category === 'Certification' ? 'Certificate' : 'Activity Proof',
-        category: formData.category,
-        fileName: supportingFile.name,
-        fileSize: sizeStr,
-        fileType: supportingFile.type || 'application/pdf',
-        fileUrl: localUrl,
-        departmentId: formData.departmentId,
-        departmentName: dept?.name || 'Computer Science & Engineering',
-        uploadedBy: currentUser?.id || 'usr-1',
-        uploadedByName: currentUser?.name || 'Submitter',
-        uploadedByRole: currentUser?.role || 'student',
-        studentId: isStudent ? currentUser?.id : undefined,
-        accreditationFrameworks: ['NAAC', 'NBA'],
-        verificationStatus: 'Pending',
-      });
-      attachedDocId = docRec.id;
+      try {
+        const uploaded = await uploadInstitutionalFile(
+          supportingFile,
+          currentUser?.id || 'anon-user'
+        );
+        const docRec = addDocumentRecord({
+          title: `${formData.title} — Supporting Document`,
+          recordType: formData.category === 'Certification' ? 'Certificate' : 'Activity Proof',
+          category: formData.category,
+          fileName: supportingFile.name,
+          fileSize: uploaded.fileSizeFormatted,
+          fileType: uploaded.fileType,
+          fileHash: uploaded.fileHash,
+          storagePath: uploaded.storagePath,
+          fileUrl: uploaded.fileUrl,
+          departmentId: formData.departmentId,
+          departmentName: dept?.name || 'Computer Science & Engineering',
+          uploadedBy: currentUser?.id || 'usr-1',
+          uploadedByName: currentUser?.name || 'Submitter',
+          uploadedByRole: currentUser?.role || 'student',
+          studentId: isStudent ? currentUser?.id : undefined,
+          accreditationFrameworks: ['NAAC', 'NBA'],
+          verificationStatus: 'Pending',
+        });
+        attachedDocId = docRec.id;
 
-      uploadEvidence({
-        title: `${formData.title} — Evidence`,
-        activityTitle: formData.title,
-        category: formData.category,
-        fileUrl: localUrl,
-        fileName: supportingFile.name,
-        fileSize: sizeStr,
-        fileType: supportingFile.type || 'application/pdf',
-        uploadedBy: currentUser?.id || 'usr-1',
-        uploadedByName: currentUser?.name || 'Submitter',
-        uploadedByRole: currentUser?.role.toUpperCase() || 'STUDENT',
-        departmentId: formData.departmentId,
-        departmentName: dept?.name || 'Computer Science & Engineering',
-        verificationStatus: 'Pending',
-        accreditationFrameworks: ['NAAC', 'NBA', 'NIRF'],
-      });
+        uploadEvidence({
+          title: `${formData.title} — Evidence`,
+          activityTitle: formData.title,
+          category: formData.category,
+          fileUrl: uploaded.fileUrl,
+          fileName: supportingFile.name,
+          fileSize: uploaded.fileSizeFormatted,
+          fileType: uploaded.fileType,
+          uploadedBy: currentUser?.id || 'usr-1',
+          uploadedByName: currentUser?.name || 'Submitter',
+          uploadedByRole: currentUser?.role.toUpperCase() || 'STUDENT',
+          departmentId: formData.departmentId,
+          departmentName: dept?.name || 'Computer Science & Engineering',
+          verificationStatus: 'Pending',
+          accreditationFrameworks: ['NAAC', 'NBA', 'NIRF'],
+        });
+      } catch (err: any) {
+        showToast({
+          title: 'Supporting file upload failed',
+          description: err?.message || 'Unable to process file.',
+          type: 'error',
+        });
+        return;
+      }
     }
 
     if (editingActivity) {
