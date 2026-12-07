@@ -1,85 +1,274 @@
-# AI-Powered Institutional Intelligence Platform (AI-IIP)
+# 🎓 AI-Powered Institutional Intelligence Platform
 
-> Demonstration platform for institutional management, activity verification, document intelligence, analytics, and accreditation readiness tailored for Indian Higher Education Institutions (HEIs).
+### 🚀 Transforming Institutional Data into Intelligent Decisions
 
-> **Demonstration Notice:** This edition runs **without Firebase Authentication or Firebase Storage**. Access is provided via a password-free **Demo Role-Selection Screen** (not real security/authentication), and changes are stored only in your browser's `localStorage` (not shared across users/devices and may be cleared).
+An AI-powered institutional management and intelligence platform designed for Indian Higher Education Institutions (HEIs). It centralizes student records, faculty information, academic activities, sample institutional documents, accreditation evidence, and analytics into one intelligent ecosystem.
 
----
+The platform combines **Artificial Intelligence, Document Intelligence, Data Analytics, and Institutional Management** to simplify academic administration, assist human reviewers, and support data-driven decision-making.
 
-## Overview
-
-The **AI-Powered Institutional Intelligence Platform (AI-IIP)** showcases institutional data workflows, student & faculty CRUD, activity submissions, sample document verification, multi-stage approvals, AI insights (Gemini with deterministic fallback), and accreditation evidence tracking (NAAC, NBA, NIRF, AISHE, AICTE, UGC, NEP 2020) in a responsive enterprise web application.
+> **Demonstration Environment Notice:** This edition runs **without Firebase Authentication or Firebase Storage**. Access uses a password-free **Demo Role-Selection Screen** (`Administrator`, `Faculty`, `Student`, and additional institutional views) which is for demonstration only and does **not** enforce real authentication/security. Data changes are persisted only in your browser's `localStorage` (not shared across users or devices and may be cleared anytime), and cloud file uploads are disabled in favor of pre-loaded sample documents.
 
 ---
 
-## Implemented Modules & Capabilities
+## 🌟 Key Highlights
 
-1. **Demo Role Selection & View Navigation (`DemoRoleSelector.tsx`, `DemoRoleBar.tsx`, `RoleViewGuard.tsx`)**
-   - Password-free demo entry supporting **Administrator**, **Faculty**, and **Student** primary roles plus Principal, IQAC Coordinator, HOD, and Super Admin personas
-   - Top quick-switcher bar and full role-selection screen
-2. **Institutional Dashboard (`ExecutiveDashboard.tsx`)**
-   - Live institutional KPIs computed from `dataService.ts` / browser `localStorage` records (no hardcoded multipliers)
-   - Department activity & evidence statistics, verification breakdown charts, recent activities, and role-tailored views
-3. **Student, Faculty & Department Management (`StudentManagement.tsx`, `FacultyManagement.tsx`, `DepartmentManagement.tsx`, `ProgramManagement.tsx`)**
-   - Full CRUD operations persisted in browser `localStorage` with duplicate register number checks, profile drawers, search, filters, and pagination
-4. **Student Activities, Achievements & Events (`ActivityManagement.tsx`, `AchievementManagement.tsx`, `EventsManagement.tsx`)**
-   - Supports Certifications, Internships, Hackathons, Workshops, Projects, Publications, Competitions, Awards, Sports, Cultural, Extension, and Research
-   - Optional link to sample repository documents (cloud upload disabled in demo) and institutional Events Calendar
-5. **Sample Document Repository & Metadata Inspector (`EvidenceRepository.tsx`)**
-   - Browse pre-loaded sample documents, SHA-256 checksums, OCR text extracts, and verification statuses
-   - Cloud uploads (`Firebase Storage`) are **disabled and clearly labeled**
-6. **Document Intelligence (`DocumentIntelligenceView.tsx`, `server/services/documentIntelligence.ts`)**
-   - Analyzes pre-loaded sample documents or local certificate text via `/api/documents/analyze`
-   - Human-in-the-loop safeguard: **AI assists human reviewers and never automatically grants official approval**
-7. **Multi-Stage Verification & Approval Workflow (`VerificationWorkspace.tsx`, `approvalWorkflow.ts`)**
-   - Sequential pipeline: `Faculty Review` -> `Coordinator Approval` -> `HOD Approval` (where required) -> `Admin Verification`
-   - Mandatory rejection reasons, resubmission support, stage-role preview validation, and audit logs
-8. **Gemini Institutional AI Assistant (`AIAssistantModal.tsx`, `AIInsightsCenter.tsx`, `server/services/aiAssistant.ts`)**
-   - Natural language institutional queries with role-scoped context sanitization
-   - Uses `GEMINI_API_KEY` exclusively on the Express backend with graceful fallback responses when no key is configured
-9. **Analytics, Accreditation & Reports (`AnalyticsDashboard.tsx`, `AccreditationCenter.tsx`, `ReportsView.tsx`, `reportExportService.ts`)**
-   - Interactive Recharts visualizations built from live demo dataset
-   - Criteria-based evidence mapping for NAAC, NBA, NIRF, AISHE, AICTE, UGC, and NEP 2020 (internal readiness tracking only)
-   - Client-side **PDF** (`jspdf` + `jspdf-autotable`) and **CSV** report exports
+- 🎭 **Demo Role-Selection Screen** – Password-free role preview (`Administrator`, `Faculty`, `Student`, `Principal`, `IQAC Coordinator`, `HOD`, `Super Admin`) with zero login barrier.
+- 🤖 **AI Institutional Assistant** – Ask natural-language questions backed by server-side Gemini AI with automatic deterministic fallback when `GEMINI_API_KEY` is unavailable.
+- 📊 **Smart Analytics Dashboard** – Monitor live institutional KPIs, department statistics, and verification trends built directly from active records.
+- 👨‍🎓 **Student Management** – Full CRUD for student profiles, register numbers, CGPA, semester, and batch details stored in browser `localStorage`.
+- 👩‍🏫 **Faculty & Department Management** – Manage faculty profiles, publications/patents, departments, HOD assignments, and departmental analytics.
+- 🏆 **Activities & Achievements** – Track certifications, internships, hackathons, workshops, projects, publications, awards, sports, and cultural activities.
+- 📄 **AI Document Intelligence (Sample & Local Text)** – Inspect pre-loaded sample certificates or analyze pasted text to extract fields, detect duplicates, and flag missing details for human reviewers.
+- 🔍 **Multi-Stage Verification Workflow** – Sequential review (`Faculty Review` → `Coordinator Approval` → `HOD Approval` → `Admin Verification`), rejection reasons, resubmission, and audit history.
+- 🗂️ **Sample Document Repository** – Inspect pre-loaded sample institutional documents and metadata (cloud uploads are disabled in demo mode).
+- 🏛️ **Accreditation & Compliance Center** – Criteria-based internal readiness mapping for NAAC, NBA, NIRF, AISHE, AICTE, UGC, and NEP 2020.
+- 📈 **Report Generation** – Downloadable client-side **PDF** and **CSV** institutional, department, faculty, student, and accreditation reports.
 
 ---
 
-## Technology Stack
+## 🏗️ System Architecture
 
-- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Recharts, Lucide React
-- **Backend:** Express 4 (`server.ts`), `@google/genai` (server-side Gemini with fallback), optional `firebase-admin`
-- **Demo Persistence:** Browser `localStorage` via `src/services/dataService.ts` + sample institutional seed data
-- **PDF Reporting:** `jspdf`, `jspdf-autotable`
+The platform connects the React frontend, Express backend, browser-local demo persistence, sample document repository, and optional server-side Google Gemini AI.
+
+```mermaid
+flowchart TB
+    U["👥 Demo User (Administrator / Faculty / Student)"]
+
+    subgraph FRONTEND["🎨 Frontend Layer (React 19 + Vite)"]
+        A["Demo Role Selector & Navigation"]
+        B["Institutional Dashboard"]
+        C["Student, Faculty & Dept CRUD"]
+        D["Analytics & PDF/CSV Reports"]
+        E["AI Assistant & Sample Doc Inspector"]
+    end
+
+    subgraph LOCAL["💾 Browser-Local Demo Data"]
+        L[("Browser localStorage + Seed Data")]
+        M["Pre-Loaded Sample Documents (Cloud Upload Disabled)"]
+    end
+
+    subgraph BACKEND["⚙️ Backend Layer (Express 4)"]
+        F["REST API Server (/api/*)"]
+        G["Demo Role Context & RBAC Preview"]
+        I["Document Intelligence Analyzer"]
+        J["Approval Stage Validator"]
+    end
+
+    subgraph AI["🤖 Server-Side AI (with Fallback)"]
+        N["Google Gemini API / Local Fallback Engine"]
+    end
+
+    U --> A
+    A --> B
+    A --> C
+    A --> D
+    A --> E
+    B --> L
+    C --> L
+    D --> L
+    E --> M
+    E --> F
+    F --> G
+    F --> I
+    F --> J
+    F --> N
+```
 
 ---
 
-## Local Development Setup
+## 🔄 Institutional Workflow
+
+```mermaid
+flowchart TD
+    A["👨‍🎓 Student Submits Activity"]
+    B["📎 Link Sample Document (Cloud Upload Disabled)"]
+    C["🤖 AI Document Analysis (Assists Reviewers)"]
+    D["👩‍🏫 Faculty Review"]
+    E["🏢 Coordinator / HOD Approval"]
+    F["🔐 Admin Verification"]
+    G["✅ Verified Institutional Record"]
+    H["📊 Analytics & Accreditation Reports"]
+
+    A --> B --> C --> D --> E --> F --> G --> H
+    F -->|Rejected| R["❌ Rejection with Reason"]
+    R -->|Resubmission| A
+```
+
+---
+
+## 🛠️ Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite 6, Tailwind CSS v4 |
+| Backend | Node.js, Express.js (`server.ts`) |
+| Demo Persistence | Browser `localStorage` (`src/services/dataService.ts`) + Sample Institutional Seed |
+| Demo Access | Password-free Demo Role Selector (`DemoRoleSelector.tsx`) — no Firebase Auth |
+| Document Repository | Pre-loaded Sample Document Inspector — Firebase Storage uploads disabled |
+| Artificial Intelligence | Server-side Google Gemini API (`@google/genai`) + Graceful Fallback Engine |
+| Data Visualization | Recharts |
+| Report Generation | `jsPDF`, `jsPDF-AutoTable`, RFC-4180 CSV |
+| Testing | Node/TSX automated tests (`tsx --test`), TypeScript checks (`tsc --noEmit`) |
+| Deployment | Render (`render.yaml`) |
+| Version Control | Git, GitHub |
+
+---
+
+## 📦 Core Modules
+
+### 1. 📊 Institutional Dashboard (`ExecutiveDashboard.tsx`)
+- Live institutional KPIs, department analytics, verification breakdowns, pending approvals, and role-focused student view.
+
+### 2. 👨‍🎓 Student Management (`StudentManagement.tsx`)
+- Add, edit, and delete student records with duplicate register number checks, profile drawer, department/programme filters, search, and pagination.
+
+### 3. 👩‍🏫 Faculty & Department Management (`FacultyManagement.tsx`, `DepartmentManagement.tsx`, `ProgramManagement.tsx`)
+- Faculty profiles, designations, publications/patents tracking, department CRUD, HOD assignment, and departmental performance charts.
+
+### 4. 🏆 Student Activities, Achievements & Events (`ActivityManagement.tsx`, `AchievementManagement.tsx`, `EventsManagement.tsx`)
+- Log certifications, internships, hackathons, workshops, projects, publications, competitions, awards, sports, and cultural activities, plus institutional events calendar.
+
+### 5. 🤖 AI Document Intelligence (`DocumentIntelligenceView.tsx`)
+- Analyze pre-loaded sample documents or local certificate text via `/api/documents/analyze` to extract fields, detect duplicates, and flag anomalies. **AI assists reviewers and never grants official approval automatically.**
+
+### 6. 🔍 Verification & Approval Workflow (`VerificationWorkspace.tsx`)
+- Multi-stage verification (`Faculty Review` → `Coordinator Approval` → `HOD Approval` → `Admin Verification`), mandatory rejection reasons, resubmissions, and audit history.
+
+### 7. 🧠 AI Institutional Assistant (`AIAssistantModal.tsx`, `AIInsightsCenter.tsx`)
+- Natural-language queries, department comparisons, student participation summaries, and accreditation readiness insights with role-scoped PII sanitization and graceful fallback when `GEMINI_API_KEY` is omitted.
+
+### 8. 📈 Analytics, Accreditation & Reports (`AnalyticsDashboard.tsx`, `AccreditationCenter.tsx`, `ReportsView.tsx`)
+- Recharts analytics, criteria-based evidence mapping for NAAC, NBA, NIRF, AISHE, AICTE, UGC, and NEP 2020 (internal readiness tracking only), and PDF/CSV exports.
+
+---
+
+## 📁 Project Structure
+
+```text
+AI-powered-institution-intelligence-platform/
+│
+├── 📂 src/
+│   ├── 📂 components/
+│   │   ├── 📂 auth/           (DemoRoleSelector.tsx, RoleViewGuard.tsx)
+│   │   ├── 📂 dashboard/
+│   │   ├── 📂 students/
+│   │   ├── 📂 faculty/
+│   │   ├── 📂 departments/
+│   │   ├── 📂 activities/
+│   │   ├── 📂 achievements/
+│   │   ├── 📂 evidence/       (EvidenceRepository.tsx, DocumentIntelligenceView.tsx)
+│   │   ├── 📂 verification/
+│   │   ├── 📂 analytics/
+│   │   ├── 📂 accreditation/
+│   │   └── 📂 reports/
+│   │
+│   ├── 📂 services/           (dataService.ts, aiService.ts, documentIntelligenceService.ts, ...)
+│   ├── 📂 context/            (AppContext.tsx, ToastContext.tsx)
+│   ├── 📂 config/             (rbac.ts)
+│   └── App.tsx
+│
+├── 📂 server/
+│   ├── 📂 config/             (env.ts)
+│   ├── 📂 middleware/         (auth.ts, security.ts)
+│   ├── 📂 lib/                (firebaseAdmin.ts - optional server-side only)
+│   └── 📂 services/           (aiAssistant.ts, documentIntelligence.ts)
+│
+├── 📂 tests/                  (dataService.test.ts, rbac.test.ts, serverApi.test.ts, statsAndReports.test.ts)
+├── 📂 docs/                   (DEPLOYMENT.md, ENVIRONMENT_SETUP.md, SECURITY_AUDIT.md, TESTING_REPORT.md)
+│
+├── 📄 server.ts
+├── 📄 firebase.json
+├── 📄 firestore.rules         (Locked down: allow read, write: if false)
+├── 📄 render.yaml
+├── 📄 package.json
+├── 📄 vite.config.ts
+├── 📄 .env.example
+└── 📄 README.md
+```
+
+---
+
+## ⚙️ Installation & Setup
+
+### Prerequisites
+
+- Node.js (v20+)
+- npm
+- Git
+- *(Optional)* Google AI Studio `GEMINI_API_KEY` for live Gemini AI responses (not required; deterministic analytical fallback runs automatically when absent)
+
+### 1. Clone and install
 
 ```bash
-# 1. Install dependencies
+git clone https://github.com/preethi1918/AI-powered-institution-intelligence-platform.git
+cd AI-powered-institution-intelligence-platform
 npm install
-
-# 2. Configure optional environment variables (never commit .env)
-cp .env.example .env
-
-# 3. Run development server (Express + Vite HMR on http://localhost:3000)
-npm run dev
 ```
 
-### Verification Commands
+### 2. Configure optional environment variables
 
 ```bash
-npm test         # Run automated unit & API integration tests
-npm run lint     # TypeScript type-checking (tsc --noEmit)
-npm run build    # Production Vite frontend + esbuild Express server bundle
-npm start        # Run production bundle (dist/server.cjs)
+cp .env.example .env
+```
+
+See [`docs/ENVIRONMENT_SETUP.md`](./docs/ENVIRONMENT_SETUP.md) for optional `GEMINI_API_KEY` configuration. Never commit `.env` or expose private API keys.
+
+### 3. Run and verify locally
+
+```bash
+npm run dev      # Start Express + Vite development server
+npm test         # Run automated unit & API tests
+npm run lint     # TypeScript validation (tsc --noEmit)
+npm run build    # Production Vite + Express build (dist/)
+npm start        # Start production bundle (dist/server.cjs)
 ```
 
 ---
 
-## Environment & Deployment Documentation
+## ☁️ Deployment (Render)
 
-- **Environment Setup:** See [`docs/ENVIRONMENT_SETUP.md`](./docs/ENVIRONMENT_SETUP.md) and [`.env.example`](./.env.example).
-- **Render Deployment Guide:** See [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`render.yaml`](./render.yaml).
-- **Security & Demo Boundaries:** See [`docs/SECURITY_AUDIT.md`](./docs/SECURITY_AUDIT.md).
-- **Testing Report:** See [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md).
+The application is configured for single-service Render deployment via [`render.yaml`](./render.yaml) without Firebase Authentication or Firebase Storage requirements:
+
+- 🌐 **Frontend & Express Backend:** Render Web Service (`npm ci && npm run build`, `npm start`, health check `/api/health`)
+- 💾 **Demo Storage:** Browser `localStorage` + pre-loaded sample documents
+- 🤖 **AI Services (Optional):** Server-side `GEMINI_API_KEY` (with automatic local fallback)
+
+Refer to [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md), [`docs/ENVIRONMENT_SETUP.md`](./docs/ENVIRONMENT_SETUP.md), [`docs/SECURITY_AUDIT.md`](./docs/SECURITY_AUDIT.md), and [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md).
+
+A live Render URL will be added after connecting the GitHub Blueprint in the Render Dashboard.
+
+---
+
+## 🧪 Testing & Quality Assurance
+
+| Validation | Verified Result |
+|---|---|
+| Automated Tests (`npm test`) | ✅ 10/10 Passed |
+| TypeScript Validation (`npx tsc --noEmit`) | ✅ Passed (0 errors) |
+| Production Build (`npm run build`) | ✅ Passed (`dist/index.html` + `dist/server.cjs`) |
+| `GET /api/health` (`dist/server.cjs`) | ✅ `200 OK` (`mode: 'demo'`) |
+| `GET /api/session/demo` & `POST /api/ai/analyze` | ✅ `200 OK` (`source: 'fallback'` when unconfigured) |
+| SPA Route Refresh (`GET /students`) | ✅ `200 OK` |
+| API 404 Handling (`GET /api/unknown`) | ✅ `404 JSON` |
+
+---
+
+## 📌 Development Milestones
+
+Built on top of the 15 structured implementation commits on `main`, updated to run cleanly without Firebase Authentication or Firebase Storage for frictionless demonstration and Render deployment.
+
+---
+
+## 👩‍💻 Developed By
+
+**Preethi R**
+
+Artificial Intelligence and Data Science
+
+GitHub: [@preethi1918](https://github.com/preethi1918)
+
+Project: [AI-Powered Institutional Intelligence Platform](https://github.com/preethi1918/AI-powered-institution-intelligence-platform)
+
+---
+
+⭐ If you find this project interesting, consider giving the repository a star!
