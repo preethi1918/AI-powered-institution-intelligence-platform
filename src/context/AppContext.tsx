@@ -60,6 +60,7 @@ import {
   subscribeToCollection,
   upsertDocument,
 } from '../services/firestoreService';
+import { getNextApprovalStage, canRoleReviewStage } from '../services/approvalWorkflow';
 
 interface AppContextType {
   currentUser: User | null;
@@ -121,6 +122,10 @@ interface AppContextType {
   uploadEvidence: (evidenceData: Omit<Evidence, 'id' | 'uploadedAt'>) => void;
   verifyEvidence: (evidenceId: string, status: 'Verified' | 'Rejected', comments: string) => void;
   deleteEvidence: (id: string) => void;
+
+  approveWorkflowStep: (requestId: string, comments: string) => void;
+  rejectWorkflowStep: (requestId: string, rejectionReason: string) => void;
+  resubmitWorkflowRequest: (requestId: string, notes: string) => void;
 
   addDocumentRecord: (docData: Omit<DocumentRecord, 'id' | 'uploadedAt'>) => DocumentRecord;
   updateDocumentRecord: (docData: DocumentRecord) => void;
@@ -584,6 +589,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActivities((prev) => [newAct, ...prev]);
     persistWrite(COLLECTIONS.ACTIVITIES, newAct);
 
+    const newReq: VerificationRequest = {
+      id: `vreq-${Date.now()}`,
+      targetId: newAct.id,
+      targetType: 'activity',
+      title: newAct.title,
+      category: newAct.category,
+      departmentId: newAct.departmentId,
+      departmentName: newAct.departmentName,
+      submittedBy: newAct.submittedBy || 'usr-1',
+      submittedByName: newAct.submittedByName || newAct.coordinatorName,
+      submittedByRole: newAct.submittedByRole || 'student',
+      currentStage: 'Faculty Review',
+      requiresHodApproval: Boolean(newAct.requiresHodApproval),
+      status: 'Pending',
+      resubmissionCount: 0,
+      documentId: newAct.documentId,
+      history: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setVerificationRequests((prev) => [newReq, ...prev]);
+    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, newReq);
+
     const newNotif: NotificationItem = {
       id: `notif-${Date.now()}`,
       title: 'New Activity Submitted',
@@ -682,6 +710,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setEvidence((prev) => [newEv, ...prev]);
     persistWrite(COLLECTIONS.EVIDENCE, newEv);
 
+    const reqId = `vreq-ev-${Date.now()}`;
+    const newReq: VerificationRequest = {
+      id: reqId,
+      targetId: newEv.id,
+      targetType: 'evidence',
+      title: newEv.title,
+      category: newEv.category,
+      departmentId: newEv.departmentId,
+      departmentName: newEv.departmentName,
+      submittedBy: newEv.uploadedBy,
+      submittedByName: newEv.uploadedByName,
+      submittedByRole: currentUser?.role || 'faculty',
+      currentStage: 'Faculty Review',
+      requiresHodApproval: true,
+      status: 'Pending',
+      resubmissionCount: 0,
+      history: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setVerificationRequests((prev) => [newReq, ...prev]);
+    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, newReq);
+
     const notif: NotificationItem = {
       id: `notif-${Date.now()}`,
       title: 'Evidence Uploaded for Review',
@@ -732,6 +783,275 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setEvidence((prev) => prev.filter((e) => e.id !== id));
     persistDelete(COLLECTIONS.EVIDENCE, id);
     logAudit('DELETE_EVIDENCE', 'Evidence Repository', `Deleted evidence document: ${target?.title || id}`);
+  };
+
+  // Multi-Stage Approval Workflow
+  const approveWorkflowStep = (requestId: string, comments: string) => {
+    const targetReq = verificationRequests.find((r) => r.id === requestId);
+    if (!targetReq) return;
+    if (!canRoleReviewStage(currentUser?.role, targetReq.currentStage)) {
+      throw new Error(`Role "${currentUser?.role}" is not authorized to approve "${targetReq.currentStage}".`);
+    }
+
+    const step: ApprovalStep = {
+      id: `apr-${Date.now()}`,
+      requestId,
+      targetId: targetReq.targetId,
+      targetType: targetReq.targetType,
+      stage: targetReq.currentStage,
+      decision: 'Approved',
+      reviewerId: currentUser?.id || 'reviewer',
+      reviewerName: currentUser?.name || 'Reviewer',
+      reviewerRole: currentUser?.role || 'faculty',
+      comments: comments || `Approved at ${targetReq.currentStage}.`,
+      timestamp: new Date().toISOString(),
+    };
+
+    setApprovals((prev) => [step, ...prev]);
+    persistWrite(COLLECTIONS.APPROVALS, step);
+
+    const nextStage = getNextApprovalStage(targetReq.currentStage, targetReq.requiresHodApproval);
+    const isFinal = nextStage === null;
+
+    const updatedReq: VerificationRequest = {
+      ...targetReq,
+      currentStage: nextStage ?? targetReq.currentStage,
+      status: isFinal ? 'Verified' : 'In Progress',
+      history: [...targetReq.history, step],
+      updatedAt: new Date().toISOString(),
+    };
+
+    setVerificationRequests((prev) => prev.map((r) => (r.id === requestId ? updatedReq : r)));
+    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, updatedReq);
+
+    if (targetReq.targetType === 'evidence') {
+      const targetEv = evidence.find((e) => e.id === targetReq.targetId);
+      if (targetEv) {
+        const nextEv: Evidence = {
+          ...targetEv,
+          verificationStatus: isFinal ? 'Verified' : 'Under Review',
+          verifiedBy: isFinal ? currentUser?.id : targetEv.verifiedBy,
+          verifiedByName: isFinal ? currentUser?.name : targetEv.verifiedByName,
+          verifiedAt: isFinal ? new Date().toISOString() : targetEv.verifiedAt,
+          comments: step.comments,
+        };
+        setEvidence((prev) => prev.map((e) => (e.id === targetEv.id ? nextEv : e)));
+        persistWrite(COLLECTIONS.EVIDENCE, nextEv);
+      }
+    }
+
+    if (targetReq.targetType === 'activity') {
+      const targetAct = activities.find((a) => a.id === targetReq.targetId);
+      if (targetAct) {
+        const nextActStatus: Activity['status'] = isFinal
+          ? 'Verified'
+          : targetReq.currentStage === 'Faculty Review'
+            ? 'Faculty Reviewed'
+            : targetReq.currentStage === 'Coordinator Approval'
+              ? 'Coordinator Approved'
+              : 'HOD Approved';
+        const nextAct: Activity = { ...targetAct, status: nextActStatus, updatedAt: new Date().toISOString() };
+        setActivities((prev) => prev.map((a) => (a.id === targetAct.id ? nextAct : a)));
+        persistWrite(COLLECTIONS.ACTIVITIES, nextAct);
+      }
+    }
+
+    if (targetReq.documentId) {
+      const targetDoc = documents.find((d) => d.id === targetReq.documentId);
+      if (targetDoc) {
+        const nextDoc: DocumentRecord = {
+          ...targetDoc,
+          verificationStatus: isFinal ? 'Verified' : 'Under Review',
+          updatedAt: new Date().toISOString(),
+        };
+        setDocuments((prev) => prev.map((d) => (d.id === targetDoc.id ? nextDoc : d)));
+        persistWrite(COLLECTIONS.DOCUMENTS, nextDoc);
+      }
+    }
+
+    const notif: NotificationItem = {
+      id: `notif-${Date.now()}`,
+      title: isFinal ? 'Verification Completed' : `Approved: ${targetReq.currentStage}`,
+      message: isFinal
+        ? `"${targetReq.title}" passed final verification by ${currentUser?.name}.`
+        : `"${targetReq.title}" advanced to ${nextStage}.`,
+      type: 'success',
+      read: false,
+      timestamp: 'Just now',
+      linkModule: 'Verification',
+    };
+    setNotifications((prev) => [notif, ...prev]);
+    persistWrite(COLLECTIONS.NOTIFICATIONS, notif);
+
+    logAudit(
+      'APPROVE_WORKFLOW_STEP',
+      'Approval Workflow',
+      `${targetReq.currentStage} approved for "${targetReq.title}" by ${currentUser?.name}.`
+    );
+  };
+
+  const rejectWorkflowStep = (requestId: string, rejectionReason: string) => {
+    const targetReq = verificationRequests.find((r) => r.id === requestId);
+    if (!targetReq) return;
+    if (!rejectionReason.trim()) {
+      throw new Error('A rejection reason is required.');
+    }
+    if (!canRoleReviewStage(currentUser?.role, targetReq.currentStage)) {
+      throw new Error(`Role "${currentUser?.role}" is not authorized to reject at "${targetReq.currentStage}".`);
+    }
+
+    const step: ApprovalStep = {
+      id: `apr-${Date.now()}`,
+      requestId,
+      targetId: targetReq.targetId,
+      targetType: targetReq.targetType,
+      stage: targetReq.currentStage,
+      decision: 'Rejected',
+      reviewerId: currentUser?.id || 'reviewer',
+      reviewerName: currentUser?.name || 'Reviewer',
+      reviewerRole: currentUser?.role || 'faculty',
+      comments: rejectionReason.trim(),
+      rejectionReason: rejectionReason.trim(),
+      timestamp: new Date().toISOString(),
+    };
+
+    setApprovals((prev) => [step, ...prev]);
+    persistWrite(COLLECTIONS.APPROVALS, step);
+
+    const updatedReq: VerificationRequest = {
+      ...targetReq,
+      status: 'Rejected',
+      rejectionReason: rejectionReason.trim(),
+      history: [...targetReq.history, step],
+      updatedAt: new Date().toISOString(),
+    };
+    setVerificationRequests((prev) => prev.map((r) => (r.id === requestId ? updatedReq : r)));
+    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, updatedReq);
+
+    if (targetReq.targetType === 'evidence') {
+      const targetEv = evidence.find((e) => e.id === targetReq.targetId);
+      if (targetEv) {
+        const nextEv: Evidence = {
+          ...targetEv,
+          verificationStatus: 'Rejected',
+          comments: rejectionReason.trim(),
+        };
+        setEvidence((prev) => prev.map((e) => (e.id === targetEv.id ? nextEv : e)));
+        persistWrite(COLLECTIONS.EVIDENCE, nextEv);
+      }
+    }
+
+    if (targetReq.targetType === 'activity') {
+      const targetAct = activities.find((a) => a.id === targetReq.targetId);
+      if (targetAct) {
+        const nextAct: Activity = {
+          ...targetAct,
+          status: 'Rejected',
+          rejectionReason: rejectionReason.trim(),
+          updatedAt: new Date().toISOString(),
+        };
+        setActivities((prev) => prev.map((a) => (a.id === targetAct.id ? nextAct : a)));
+        persistWrite(COLLECTIONS.ACTIVITIES, nextAct);
+      }
+    }
+
+    if (targetReq.documentId) {
+      const targetDoc = documents.find((d) => d.id === targetReq.documentId);
+      if (targetDoc) {
+        const nextDoc: DocumentRecord = {
+          ...targetDoc,
+          verificationStatus: 'Rejected',
+          updatedAt: new Date().toISOString(),
+        };
+        setDocuments((prev) => prev.map((d) => (d.id === targetDoc.id ? nextDoc : d)));
+        persistWrite(COLLECTIONS.DOCUMENTS, nextDoc);
+      }
+    }
+
+    const notif: NotificationItem = {
+      id: `notif-${Date.now()}`,
+      title: 'Submission Rejected — Resubmission Allowed',
+      message: `"${targetReq.title}" was rejected at ${targetReq.currentStage}: ${rejectionReason.trim()}`,
+      type: 'alert',
+      read: false,
+      timestamp: 'Just now',
+      linkModule: 'Verification',
+    };
+    setNotifications((prev) => [notif, ...prev]);
+    persistWrite(COLLECTIONS.NOTIFICATIONS, notif);
+
+    logAudit(
+      'REJECT_WORKFLOW_STEP',
+      'Approval Workflow',
+      `Rejected "${targetReq.title}" at ${targetReq.currentStage}. Reason: ${rejectionReason.trim()}`
+    );
+  };
+
+  const resubmitWorkflowRequest = (requestId: string, notes: string) => {
+    const targetReq = verificationRequests.find((r) => r.id === requestId);
+    if (!targetReq) return;
+
+    const step: ApprovalStep = {
+      id: `apr-${Date.now()}`,
+      requestId,
+      targetId: targetReq.targetId,
+      targetType: targetReq.targetType,
+      stage: 'Faculty Review',
+      decision: 'Resubmitted',
+      reviewerId: currentUser?.id || targetReq.submittedBy,
+      reviewerName: currentUser?.name || targetReq.submittedByName,
+      reviewerRole: currentUser?.role || targetReq.submittedByRole,
+      comments: notes.trim() || 'Resubmitted with updated details/supporting evidence.',
+      timestamp: new Date().toISOString(),
+    };
+
+    setApprovals((prev) => [step, ...prev]);
+    persistWrite(COLLECTIONS.APPROVALS, step);
+
+    const updatedReq: VerificationRequest = {
+      ...targetReq,
+      currentStage: 'Faculty Review',
+      status: 'Resubmitted',
+      rejectionReason: undefined,
+      resubmissionCount: targetReq.resubmissionCount + 1,
+      history: [...targetReq.history, step],
+      updatedAt: new Date().toISOString(),
+    };
+    setVerificationRequests((prev) => prev.map((r) => (r.id === requestId ? updatedReq : r)));
+    persistWrite(COLLECTIONS.VERIFICATION_REQUESTS, updatedReq);
+
+    if (targetReq.targetType === 'evidence') {
+      const targetEv = evidence.find((e) => e.id === targetReq.targetId);
+      if (targetEv) {
+        const nextEv: Evidence = {
+          ...targetEv,
+          verificationStatus: 'Pending',
+          comments: step.comments,
+        };
+        setEvidence((prev) => prev.map((e) => (e.id === targetEv.id ? nextEv : e)));
+        persistWrite(COLLECTIONS.EVIDENCE, nextEv);
+      }
+    }
+
+    if (targetReq.targetType === 'activity') {
+      const targetAct = activities.find((a) => a.id === targetReq.targetId);
+      if (targetAct) {
+        const nextAct: Activity = {
+          ...targetAct,
+          status: 'Resubmitted',
+          rejectionReason: undefined,
+          updatedAt: new Date().toISOString(),
+        };
+        setActivities((prev) => prev.map((a) => (a.id === targetAct.id ? nextAct : a)));
+        persistWrite(COLLECTIONS.ACTIVITIES, nextAct);
+      }
+    }
+
+    logAudit(
+      'RESUBMIT_WORKFLOW',
+      'Approval Workflow',
+      `Resubmitted "${targetReq.title}" (Resubmission #${updatedReq.resubmissionCount}).`
+    );
   };
 
   // Compliance & Accreditation
@@ -877,6 +1197,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         uploadEvidence,
         verifyEvidence,
         deleteEvidence,
+
+        approveWorkflowStep,
+        rejectWorkflowStep,
+        resubmitWorkflowRequest,
 
         addDocumentRecord,
         updateDocumentRecord,

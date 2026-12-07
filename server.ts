@@ -16,6 +16,8 @@ import {
   type AuthenticatedRequest,
 } from './server/middleware/auth.js';
 import { analyzeInstitutionalDocument } from './server/services/documentIntelligence.js';
+import { STAGE_ALLOWED_ROLES } from './src/services/approvalWorkflow.js';
+import type { ApprovalStage } from './src/types.js';
 
 async function startServer() {
   const app = express();
@@ -53,6 +55,30 @@ async function startServer() {
   // Verified Session Identity Endpoint
   app.get('/api/auth/me', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
     res.json({ actor: req.actor });
+  });
+
+  // Server-Side Approval Stage Authorization Check
+  app.post('/api/approvals/authorize', verifyAuthMiddleware, (req: AuthenticatedRequest, res) => {
+    const { stage, decision, rejectionReason } = req.body || {};
+    const validStages = Object.keys(STAGE_ALLOWED_ROLES) as ApprovalStage[];
+    if (!stage || !validStages.includes(stage)) {
+      return res.status(400).json({ error: 'Invalid approval stage.' });
+    }
+    const allowed = STAGE_ALLOWED_ROLES[stage as ApprovalStage];
+    if (!req.actor || !allowed.includes(req.actor.role)) {
+      return res.status(403).json({
+        error: `Role "${req.actor?.role}" is not permitted to perform "${stage}".`,
+      });
+    }
+    if (decision === 'Rejected' && (!rejectionReason || !String(rejectionReason).trim())) {
+      return res.status(400).json({ error: 'A rejection reason is required.' });
+    }
+    return res.json({
+      authorized: true,
+      stage,
+      actor: req.actor,
+      verifiedAt: new Date().toISOString(),
+    });
   });
 
   // Document Intelligence & OCR Analysis Endpoint (assists reviewers; never auto-approves)
